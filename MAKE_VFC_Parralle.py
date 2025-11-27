@@ -1,0 +1,181 @@
+import xarray as xr
+import numpy as np
+from utils import Profil_gen
+import scipy.stats
+import matplotlib.pyplot as plt
+import datetime as dt
+from numba import guvectorize
+import time as tm
+import pickle
+
+def convert_to_datetime(timestamp_dates):
+    res = dt.datetime(1900, 1, 1)
+    if ~np.isnan(timestamp_dates):
+        res = dt.datetime.fromtimestamp(float(timestamp_dates))
+    return res
+
+fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
+
+#===============================================================
+# For an indivudal core
+#===============================================================
+
+#===============================================================
+# Loading data
+#===============================================================
+path = 'data/'
+
+with open(path + 'prec_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    prec_LMDZ = pickle.load(fichier)
+with open(path + 'sp_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    sp_LMDZ = pickle.load(fichier)
+with open(path + 'prec_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    prec_LMDZ = pickle.load(fichier)
+with open(path + 'temp_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    temp_LMDZ = pickle.load(fichier)
+with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    precipd18_LMDZ = pickle.load(fichier)
+with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    precipdD_LMDZ = pickle.load(fichier)
+with open(path + 'prec_LMDZ', 'rb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    prec_LMDZ = pickle.load(fichier)
+
+#===========================================
+# selecting grid point:
+#===========================================
+# 1 by index
+#===========================================
+# k = 10
+# start = 2
+#
+# prec = prec_LMDZ.isel(lon=slice(start, int(prec_LMDZ['lon'].shape[0] / k)), lat=slice(start, int(prec_LMDZ['lat'].shape[0] / k)))
+# sp = sp_LMDZ.isel(lon=slice(start, int(sp_LMDZ['lon'].shape[0] / k)), lat=slice(start, int(sp_LMDZ['lat'].shape[0] / k)))
+# temp = temp_LMDZ.isel(lon=slice(start, int(temp_LMDZ['lon'].shape[0] / k)), lat=slice(start, int(temp_LMDZ['lat'].shape[0] / k)))
+# precipd18O = precipd18O_LMDZ.isel(lon=slice(start, int(precipd18O_LMDZ['lon'].shape[0] / k)), lat=slice(start, int(precipd18O_LMDZ['lat'].shape[0] / k)))
+# precipdD = precipdD_LMDZ.isel(lon=slice(start, int(precipdD_LMDZ['lon'].shape[0] / k)), lat=slice(start, int(precipdD_LMDZ['lat'].shape[0] / k)))
+#
+# #===========================================
+#2 by coordinates:
+#===========================================
+lat = slice(-60, None)
+# lon =
+
+prec = prec_LMDZ.sel(lat=lat)
+sp = sp_LMDZ.sel(lat=lat)
+temp = temp_LMDZ.sel(lat=lat)
+precipd18O = precipd18_LMDZ.sel(lat=lat)
+precipdD = precipdD_LMDZ.sel(lat=lat)
+
+#===========================================
+# Define surface density OR density function
+rho = xr.DataArray([400.0], dims="poly")
+rho = rho.broadcast_like(sp)
+
+#=============================================
+# Define computation resolution of the VFC script
+# OPTION : Resolution variable selon le point de grille
+# depth_max = (prec.sum(dim='time') / rho.isel(poly=-1) * 997) / 1000 #total amount of snow in m
+# res = depth_max/2000 #snow resolution for calculation of the VFC (m)
+# depth_comput = np.arange(0, depth_max, res)
+
+depth_max = np.nanmax((prec.sum(dim='time') / rho.isel(poly=-1) * 997) / 1000) #total amount of snow in m
+#Attention pour les longues carottes (type 150 metres): très grande taille de matrice ! (OPTION: resolution variable OU impose une taille max plus petite)
+res = 1e-3 #snow resolution of calculation of the VFC (m)
+depth_comput = np.arange(0, depth_max, res)
+
+depth_comput = xr.DataArray(depth_comput, dims="z")
+depth_comput = depth_comput.broadcast_like(sp)
+
+#========================================================================================================================
+
+time = prec.time.values
+time = time.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
+
+time = xr.DataArray(time, dims="time")
+time = time.broadcast_like(sp)
+
+#=====================================================================================================================
+#Parrallelisation of the code
+@guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:])",
+             "(n), (n), (n), (n), (n), (), (k), (m) -> (m), (m), (m), (m), (m), (m), (m), (m), (m)")
+             # nopython=True, target='parallel'), target='parallel'
+def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
+    depth_out[:], time_out[:], d18O_out[:], d18O_diff_out[:], dD_out[:], dD_diff_out[:], rho_out[:], sigma18_out[:], sigmaD_out[:] = \
+        Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput)
+
+#=================================================
+# chunk_size = 200
+# time = time.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# temp = temp_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# prec = prec_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# precipd18O = d18Op_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# precipdD = precipdD_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# sp = sp_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size})
+# rho = rho.chunk({'lon': chunk_size, 'lat': chunk_size, 'poly': -1})
+# depth_comput = depth_comput.chunk({'lon': chunk_size, 'lat': chunk_size, 'z': -1})
+
+#============================================================================================
+# GO !
+start_time = tm.time()
+
+depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out = xr.apply_ufunc(
+    profile_gufunc,
+    time.load(),
+    temp.load(),
+    prec.load(),
+    precipd18O.load(),
+    precipdD.load(),
+    sp.load(),
+    rho.load(),
+    depth_comput.load(),
+    input_core_dims=[["time"], ["time"], ["time"], ["time"], ["time"], [], ["poly"], ["z"]],
+    output_core_dims=[["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"]],
+    exclude_dims=set(("time", "poly")),          # "time" n’apparaît plus dans la sortie
+    dask="parallelized",
+    output_dtypes=[np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64")],
+    # dask_gufunc_kwargs=dict(output_sizes={"depth": depth_VFC['depth'].size}),
+)
+
+end_time = tm.time()
+
+elapsed_time = end_time - start_time
+print(f"Temps écoulé : {elapsed_time} secondes")
+# results with full Antarctica (resulting in cores of 150m...) 17398.510841608047 sec
+#===========================================
+# Resampling icecore
+#===========================================
+resolution = 0.005 #in meters of snow
+#  m of snow :
+depth_max = 10
+depth_out = np.arange(resolution, depth_max, resolution)
+
+time_resampled = scipy.stats.binned_statistic(depth_out, time, bins=depth_out)[0]
+d18O_resampled = scipy.stats.binned_statistic(depth_out, d18O, bins=depth_out)[0]
+d18O_diff_resampled = scipy.stats.binned_statistic(depth, d18O_diff, bins=depth_out)[0]
+dD_resampled = scipy.stats.binned_statistic(depth, dD, bins=depth_out)[0]
+dD_diff_resampled = scipy.stats.binned_statistic(depth, dD_diff, bins=depth_out)[0]
+rho_resampled = scipy.stats.binned_statistic(depth, rho, bins=depth_out)[0]
+sigma18_resampled = scipy.stats.binned_statistic(depth, sigma18, bins=depth_out)[0]
+sigmaD_resampled = scipy.stats.binned_statistic(depth, sigmaD, bins=depth_out)[0]
+
+time_dt = fonction_convert_to_datetime(time)
+time_resampled_dt = fonction_convert_to_datetime(time_resampled)
+
+plt.figure(2)
+plt.title('Time vs isotopic signal')
+plt.plot(time_dt, d18O_diff, label='interm. + compaction + diffusion')
+plt.plot(time_resampled_dt, d18O_diff_resampled, label='interm. + compaction + diffusion + resampling')
+plt.xlabel('depth(m)')
+plt.ylabel('d18 (per mil)')
+
+#==========================================================================================================
+# Parallélisation
+#========================================================================================================
+

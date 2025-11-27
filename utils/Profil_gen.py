@@ -1,0 +1,194 @@
+import numpy as np
+import scipy.interpolate
+import scipy.stats
+from utils import utils
+
+
+def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput):
+    """
+    :param time: 1D ndarray: timestamp: seconds since 1970-01-01
+    :param temp: 1D ndarray: temperature in Kelvins
+    :param prec: 1D ndarray: precipiation amount in kg.m-2
+    :param precipd18O: 1D ndarray: d18O of precipitation
+    :param precipdD: 1D ndarray: dD of precipitation
+    :param sp: 1D ndarray: surface pressure in hPa
+    :param rho: density of surface snow OR polynomial representation of density vs. depth [X^n , ..., X^0]
+    :param res: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
+    :return: 1D arrays correspind to:
+    depth_even
+    time_even
+    d18O_even
+    d18O_diff
+    dD_even
+    dD_diff
+    rho_even
+    sigma18
+    sigmaD
+    """
+
+    # =======================================================================================
+    #STEP 0: preparation
+    # =======================================================================================
+
+    rho_surface = rho[-1]
+
+    # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
+    accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+
+    # Negative precipitation cannot be taken into account
+    # set prec_snow_threshold (in m day-1 snow equivalent)
+
+    prec_threshold = 1e-10
+    mask_prec = prec >= prec_threshold
+    prec = np.where(mask_prec, prec, 0)
+
+    temp_mean = np.nanmean(temp)
+
+    temp = np.where(mask_prec, temp, np.nan)
+    d18O = np.where(mask_prec, precipd18O, np.nan)
+    dD = np.where(mask_prec, precipdD, np.nan)
+
+    # =======================================================================================
+    # STEP 1 ACCUMULATION in mass
+    # reverse time axis for computing cumsum of depth from present
+    # =======================================================================================
+
+    depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to mmwe equivalent
+
+    # flip arrays to go from 'past to present' timeseries to 'surface to bottom' ice core
+    time_raw = np.flip(time)
+    d18O_raw = np.flip(d18O)
+    dD_raw = np.flip(dD)
+
+    res = depth_comput[1]
+
+    depthwe = depth_comput * rho_surface / 997
+
+    # =======================================================================================
+    # STEP 2 INTERPOLATION (mass conservation)
+    # =======================================================================================
+
+    mask_prec = ~np.isnan(d18O_raw)
+
+    d18O_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], d18O_raw[mask_prec], kind='next', bounds_error=False,
+                                             fill_value="nan")(depthwe)
+    dD_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec], kind='next', bounds_error=False,
+                                           fill_value="nan")(depthwe)
+    time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec], kind='next', bounds_error=False,
+                                             fill_value="nan")(depthwe)
+
+    # delete useless variables
+    del d18O_raw
+    del dD_raw
+    del depth_raw
+    del mask_prec
+    del prec
+    del temp
+
+    #=======================================================================================
+    # STEP 3 (POST DEPOSITION)
+    # =======================================================================================
+
+    # =======================================================================================
+    # STEP 4 densification (+"interpolation" to even snow depth)
+    # =======================================================================================
+
+    if np.size(rho) == 1:
+
+        depth_snow, rhod = utils.DensityHL_we(depthwe, rho_surface, temp_mean,
+                                              accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
+
+        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
+        # depth_even = depth_bins
+
+        # we now regroup the array according to snow depth in an even grid
+        # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
+
+        d18O_even = scipy.stats.binned_statistic(depth_snow, d18O_interp, bins=depth_bins)[0]
+        dD_even = scipy.stats.binned_statistic(depth_snow, dD_interp, bins=depth_bins)[0]
+        time_even = scipy.stats.binned_statistic(depth_snow, time_interp, bins=depth_bins)[0]
+        rho_even = scipy.stats.binned_statistic(depth_snow, rhod, bins=depth_bins)[0]
+
+        depth_even = depth_bins[
+                     :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
+
+
+    else: #we apply a polynomial model of densification
+
+        depth_snow, rhod = utils.Density_from_rho(depthwe, rho)
+
+        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
+
+        d18O_even = scipy.stats.binned_statistic(depth_snow, d18O_interp, bins=depth_bins)[0]
+        dD_even = scipy.stats.binned_statistic(depth_snow, dD_interp, bins=depth_bins)[0]
+        time_even = scipy.stats.binned_statistic(depth_snow, time_interp, bins=depth_bins)[0]
+        rho_even = scipy.stats.binned_statistic(depth_snow, rhod, bins=depth_bins)[0]
+
+        depth_even = depth_bins[
+                     :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
+    # =======================================================================================
+    # STEP 5 diffusion
+    # =======================================================================================
+
+    sp = np.mean(sp)
+    sigma18, sigmaD = utils.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+
+    del sp
+    del temp_mean
+    del depth_bins
+    del depth_snow
+    del rhod
+
+    # ===================================================================================================================================
+
+    d18O_diff = utils.Diffuse_record_1D(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
+    dD_diff = utils.Diffuse_record_1D(dD_even, sigmaD / 100, res)
+
+    # ===================================================================================================================================
+    # Fill output arrays:
+
+    depth_even = depth_comput
+
+    d18O_diff_nan = np.empty(depth_even.shape)
+    d18O_diff_nan[:] = np.nan
+    d18O_diff_nan[:len(d18O_diff)] = d18O_diff
+    d18O_diff = d18O_diff_nan
+
+    d18O_even_nan = np.empty(depth_even.shape)
+    d18O_even_nan[:] = np.nan
+    d18O_even_nan[:len(d18O_even)] = d18O_even
+    d18O_even = d18O_even_nan
+
+    dD_diff_nan = np.empty(depth_even.shape)
+    dD_diff_nan[:] = np.nan
+    dD_diff_nan[:len(dD_diff)] = dD_diff
+    dD_diff = dD_diff_nan
+
+    dD_even_nan = np.empty(depth_even.shape)
+    dD_even_nan[:] = np.nan
+    dD_even_nan[:len(dD_even)] = dD_even
+    dD_even = dD_even_nan
+
+    time_even_nan = np.empty(depth_even.shape)
+    time_even_nan[:] = np.nan
+    time_even_nan[:len(time_even)] = time_even
+    time_even = time_even_nan
+
+    rho_even_nan = np.empty(depth_even.shape)
+    rho_even_nan[:] = np.nan
+    rho_even_nan[:len(rho_even)] = rho_even
+    rho_even = rho_even_nan
+
+    sigma18_nan = np.empty(depth_even.shape)
+    sigma18_nan[:] = np.nan
+    sigma18_nan[:len(sigma18)] = sigma18
+    sigma18 = sigma18_nan
+
+    sigmaD_nan = np.empty(depth_even.shape)
+    sigmaD_nan[:] = np.nan
+    sigmaD_nan[:len(sigmaD)] = sigmaD
+    sigmaD = sigmaD_nan
+
+    # ===================================================================================================================================
+
+    return depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, rho_even, sigma18, sigmaD
