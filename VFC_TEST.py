@@ -120,8 +120,8 @@ depth_comput = np.arange(0, depth_max, res)
 
 #define stratigraphic noise:
 #HERE same for all sites: can be specific, like for rho with rho_array
-noise_level = 0.8
-noise_scale = 10
+noise_level = 0
+noise_scale = 0
 
 #==============================================================================
 #Run VFC and plot:

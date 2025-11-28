@@ -96,10 +96,10 @@ depth_comput = depth_comput.broadcast_like(sp)
 #=========================================
 # define stratigraphic noise:
 
-noise_scale = xr.DataArray(10.)
+noise_scale = xr.DataArray(0.)
 noise_scale = noise_scale.broadcast_like(sp)
 
-noise_level = xr.DataArray(0.8)
+noise_level = xr.DataArray(0.)
 noise_level = noise_level.broadcast_like(sp)
 
 #========================================================================================================================

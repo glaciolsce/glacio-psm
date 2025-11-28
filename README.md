@@ -1,59 +1,50 @@
 # GLACIO PSM
 
+GLACIO PSM is the Physical Snow Model developed at LSCE by GLACIO team.
+This model is made to build ice cores using isotopic enabled atmospheric model outputs (isotopic composition of precipitation, etc.).
+Here after VFC (Virtual Firn Cores) refers to first version of the model only designed for firn.
+
+# Sources:
+
+Matlab source code (using temperature as isotopic signal) first published in:
+- Casado et al., 2020 (https://doi.org/10.5194/cp-16-1581-2020))
+Stratigraphic noise from:
+- Laepple et al., 2018 (https://doi.org/10.5194/tc-12-169-2018)
+Case study using isotopes composition outputs of isotopic-enabled GCM (Global Climate Model):
+- Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023)
+- Tcheng et al., preprint (https://doi.org/10.5194/egusphere-2025-2863)
+
+## Main scripts:
+
+MAKE_VFC_single.py:
+Script that computes VFC from one model grid points data series
+
+MAKE_VFC_Parralle.py:
+Script that uses the _numba_ package _guvectorize_ to parrallelize the VFC computation over selected grid points or a domain.
+
+VFC_TEST.py:
+Script that computes VFC at three locationsd defined as case studies:
+- Dome C : mean annual accumulation: 23 mm of we
+- ASUMA Stop 0 : mean annual accumulation: 152 mm of we
+- IC10NAB5 (DML): mean annual accumulation: 291 mm of we
 
 
-## Getting started
+# Inputs
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Model outputs needed:
+The core function of GLACIO PSM, Profil_gen.py, takes 10 (upto commit 6ad0d928) within 7 model outputs :
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.in2p3.fr/ipsl/lsce/glaccios/glacio-psm.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-- [ ] [Set up project integrations](https://gitlab.in2p3.fr/ipsl/lsce/glaccios/glacio-psm/-/settings/integrations)
-
-## Collaborate with your team
-
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
+All model outputs should be at the same resolution (hourly, daily, monthly, etc.) so with the same length:
+1D vectors
+time : timestamp in seconds 
+temp : surface temperature
+prec : precipitation amount in mm of we
+precipd18O : isotopic composition of precipitation
+precipdD : isotopic composition of precipitation
+Scalar
+sp : mean surface pressure
+Polynomial
+rho: surface density or polynome coefficient of density profil (density vs depth)
 
 ## Description
 Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.

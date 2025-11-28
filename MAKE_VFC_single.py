@@ -93,8 +93,8 @@ res = 1e-3 #snow resolution for calculation of the VFC (m)
 depth_comput = np.arange(0, depth_max, res)
 
 #define stratigraphic noise:
-noise_level = 0.8
-noise_scale = 10
+noise_level = 0
+noise_scale = 0
 
 #===============================================================================
 #VFC
