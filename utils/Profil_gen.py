@@ -4,7 +4,7 @@ import scipy.stats
 from utils import utils
 
 
-def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput):
+def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput):
     """
     :param time: 1D ndarray: timestamp: seconds since 1970-01-01
     :param temp: 1D ndarray: temperature in Kelvins
@@ -13,7 +13,9 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput
     :param precipdD: 1D ndarray: dD of precipitation
     :param sp: 1D ndarray: surface pressure in hPa
     :param rho: density of surface snow OR polynomial representation of density vs. depth [X^n , ..., X^0]
-    :param res: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
+    :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
+    :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
+    :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
     :return: 1D arrays correspind to:
     depth_even
     time_even
@@ -88,6 +90,9 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput
     #=======================================================================================
     # STEP 3 (POST DEPOSITION)
     # =======================================================================================
+
+    if noise_level > 0:
+        d18O_interp = utils.stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, depthwe)
 
     # =======================================================================================
     # STEP 4 densification (+"interpolation" to even snow depth)

@@ -92,14 +92,16 @@ depth_max = (np.sum(prec) / rho * 997) /1000 #total amount of snow in m
 res = 1e-3 #snow resolution for calculation of the VFC (m)
 depth_comput = np.arange(0, depth_max, res)
 
-print(depth_max)
+#define stratigraphic noise:
+noise_level = 0.8
+noise_scale = 10
 
 #===============================================================================
 #VFC
 #===============================================================================
 start_time = tm.time()
 
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput)
+depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
 end_time = tm.time()
 

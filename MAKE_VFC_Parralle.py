@@ -93,6 +93,15 @@ depth_comput = np.arange(0, depth_max, res)
 depth_comput = xr.DataArray(depth_comput, dims="z")
 depth_comput = depth_comput.broadcast_like(sp)
 
+#=========================================
+# define stratigraphic noise:
+
+noise_scale = xr.DataArray(10.)
+noise_scale = noise_scale.broadcast_like(sp)
+
+noise_level = xr.DataArray(0.8)
+noise_level = noise_level.broadcast_like(sp)
+
 #========================================================================================================================
 
 time = prec.time.values
@@ -103,22 +112,26 @@ time = time.broadcast_like(sp)
 
 #=====================================================================================================================
 #Parrallelisation of the code
-@guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:])",
-             "(n), (n), (n), (n), (n), (), (k), (m) -> (m), (m), (m), (m), (m), (m), (m), (m), (m)")
+@guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:])",
+             "(n), (n), (n), (n), (n), (), (k), (), (), (m) -> (m), (m), (m), (m), (m), (m), (m), (m), (m)")
              # nopython=True, target='parallel'), target='parallel'
-def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
+def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
     depth_out[:], time_out[:], d18O_out[:], d18O_diff_out[:], dD_out[:], dD_diff_out[:], rho_out[:], sigma18_out[:], sigmaD_out[:] = \
-        Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, depth_comput)
+        Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
 #=================================================
-# chunk_size = 200
+# chunk size might be a way to optimise the // of the code
+#=================================================
+# chunk_size = 20
 # time = time.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
 # temp = temp_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
 # prec = prec_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
-# precipd18O = d18Op_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
+# precipd18O = precipd18O.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
 # precipdD = precipdD_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size, 'time': -1})
 # sp = sp_LMDZ.chunk({'lon': chunk_size, 'lat': chunk_size})
 # rho = rho.chunk({'lon': chunk_size, 'lat': chunk_size, 'poly': -1})
+# noise_level = noise_level.chunk({'lon': chunk_size, 'lat': chunk_size})
+# noise_scale = noise_scale.chunk({'lon': chunk_size, 'lat': chunk_size})
 # depth_comput = depth_comput.chunk({'lon': chunk_size, 'lat': chunk_size, 'z': -1})
 
 #============================================================================================
@@ -134,8 +147,10 @@ depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigm
     precipdD.load(),
     sp.load(),
     rho.load(),
+    noise_level.load(),
+    noise_scale.load(),
     depth_comput.load(),
-    input_core_dims=[["time"], ["time"], ["time"], ["time"], ["time"], [], ["poly"], ["z"]],
+    input_core_dims=[["time"], ["time"], ["time"], ["time"], ["time"], [], ["poly"], [], [], ["z"]],
     output_core_dims=[["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"]],
     exclude_dims=set(("time", "poly")),          # "time" n’apparaît plus dans la sortie
     dask="parallelized",

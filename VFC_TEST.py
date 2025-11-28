@@ -118,6 +118,11 @@ depth_max = np.nanmax((prec_LMDZ.sum(dim='time') / rho_array.isel(poly=-1) * 997
 res = 1e-3 #snow resolution of calculation of the VFC (m)
 depth_comput = np.arange(0, depth_max, res)
 
+#define stratigraphic noise:
+#HERE same for all sites: can be specific, like for rho with rho_array
+noise_level = 0.8
+noise_scale = 10
+
 #==============================================================================
 #Run VFC and plot:
 #==============================================================================
@@ -145,7 +150,7 @@ for i in range(len(NAME)):
     sp = sp.values
     rho = rho.values
 
-    depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = Profil_gen.Profile_gen_1D(time_LMDZ, temp, prec, precipd18O, precipdD, sp, rho, depth_comput)
+    depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = Profil_gen.Profile_gen_1D(time_LMDZ, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
     #=========================
     #PLOT
