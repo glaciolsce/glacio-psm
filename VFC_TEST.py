@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 import pickle
 import datetime as dt
+import pandas as pd
 import cartopy.crs as ccrs
 import matplotlib.colors as mpcolor
 from utils import Projection_lib as pj_lib, Profil_gen
@@ -11,32 +12,44 @@ from utils import Projection_lib as pj_lib, Profil_gen
 # load data
 #===============================================================
 
-path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
+path = './data/'
+data_input = 'pickle' # 'pickle' or 'nc'
 
-with open(path + 'prec_LMDZ', 'rb') as fichier:
+# option 1: embedded files (pickle) -> requires the same version of pandas
+# TODO : add variable description and units
+if data_input == 'pickle':
+    with open(path + 'prec_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        prec_LMDZ = pickle.load(fichier)
+    with open(path + 'sp_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        sp_LMDZ = pickle.load(fichier)
+    with open(path + 'prec_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        prec_LMDZ = pickle.load(fichier)
+    with open(path + 'temp_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        temp_LMDZ = pickle.load(fichier)
+    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        precipd18_LMDZ = pickle.load(fichier)
+    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        precipdD_LMDZ = pickle.load(fichier)
+    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+        # Enregistrer le DataFrame dans le fichier
+        mask_ocean_LMDZ = pickle.load(fichier)
+    with open(path + 'elevation', 'rb') as fichier:
     # Enregistrer le DataFrame dans le fichier
-    prec_LMDZ = pickle.load(fichier)
-with open(path + 'sp_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    sp_LMDZ = pickle.load(fichier)
-with open(path + 'prec_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    prec_LMDZ = pickle.load(fichier)
-with open(path + 'temp_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    temp_LMDZ = pickle.load(fichier)
-with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    precipd18_LMDZ = pickle.load(fichier)
-with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    precipdD_LMDZ = pickle.load(fichier)
-with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    mask_ocean_LMDZ = pickle.load(fichier)
-with open(path + 'elevation', 'rb') as fichier:
-# Enregistrer le DataFrame dans le fichier
-    elevation = pickle.load(fichier)
+        elevation = pickle.load(fichier)
+# elif data_input == 'nc':
+#     # TODO : load netcdf data (xarray)
+# else:
+#     # TODO : message d'erreur
+
+
+#### Plots ####
+
 
 #=====================================================================================================
 #elevation :  modeling data
@@ -52,9 +65,14 @@ X, Y = pj_lib.stereosouth_lonlat2xy(lon, lat)
 # test cases:
 #===============================================================
 
+# TODO : convert icecores = pd.DataFrame(np.c_[X, Y], columns=['lon', 'lat'])
 LON = [122.0, 135.28, 11.6]
 LAT = [-80.0, -69.64, -71.3]
 NAME = ['DC', 'ASUMA Stop0', 'IC10NAB5']
+
+# ice_core_list = {'DC': {'lon': 122.0, 'lat': -80.0},
+#             'ASUMA Stop0': {'lon': 135.28, 'lat': -69.64},
+#             'IC10NAB5': {'lon': 11.6, 'lat': -71.3}}
 
 #======================================================================================================
 # Plot Map of accu

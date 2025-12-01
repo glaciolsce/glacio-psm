@@ -4,7 +4,7 @@ GLACIO PSM is the Physical Snow Model developed at LSCE by GLACIO team.
 This model is made to build ice cores using isotopic enabled atmospheric model outputs (isotopic composition of precipitation, etc.).
 Here after VFC (Virtual Firn Cores) refers to first version of the model only designed for firn.
 
-# Sources:
+# References
 
 Matlab source code (using temperature as isotopic signal) first published in:
 - Casado et al., 2020 (https://doi.org/10.5194/cp-16-1581-2020))
@@ -14,7 +14,8 @@ Case study using isotopes composition outputs of isotopic-enabled GCM (Global Cl
 - Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023)
 - Tcheng et al., preprint (https://doi.org/10.5194/egusphere-2025-2863)
 
-## Main scripts:
+
+# Main scripts
 
 MAKE_VFC_single.py:
 Script that computes VFC from one model grid points data series
@@ -31,12 +32,12 @@ Script that computes VFC at three locationsd defined as case studies:
 
 # Inputs
 
-## Model outputs needed:
+## Model outputs needed
 The core function of GLACIO PSM, Profil_gen.py, takes 10 (upto commit 6ad0d928) within 7 model outputs :
 
 All model outputs should be at the same resolution (hourly, daily, monthly, etc.) so with the same length:
 1D vectors
-time : timestamp in seconds 
+time : timestamp in seconds
 temp : surface temperature
 prec : precipitation amount in mm of we
 precipd18O : isotopic composition of precipitation
@@ -45,6 +46,12 @@ Scalar
 sp : mean surface pressure
 Polynomial
 rho: surface density or polynome coefficient of density profil (density vs depth)
+
+Option 1 : 'pickle' blabla
+Option 2 : load your own data or load it from Zenodo :
+
+
+# Work in progress
 
 ## Description
 Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
