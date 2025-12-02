@@ -35,6 +35,9 @@ Script that computes VFC at three locationsd defined as case studies:
 ## Model outputs needed
 The core function of GLACIO PSM, Profil_gen.py, takes 10 (upto commit 6ad0d928) within 7 model outputs :
 
+see https://zenodo.org/records/17779965 for LMDZ-iso
+see https://doi.pangaea.de/10.1594/PANGAEA.741917 for topography (only for maps plots)
+
 All model outputs should be at the same resolution (hourly, daily, monthly, etc.) so with the same length:
 1D vectors
 time : timestamp in seconds

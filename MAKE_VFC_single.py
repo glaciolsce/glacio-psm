@@ -32,31 +32,63 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 #===============================================================
 
 #===============================================================
-# Loading data
+# load data
 #===============================================================
-path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
 
-with open(path + 'prec_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    prec_LMDZ = pickle.load(fichier)
-with open(path + 'sp_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    sp_LMDZ = pickle.load(fichier)
-with open(path + 'prec_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    prec_LMDZ = pickle.load(fichier)
-with open(path + 'temp_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    temp_LMDZ = pickle.load(fichier)
-with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    precipd18_LMDZ = pickle.load(fichier)
-with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    precipdD_LMDZ = pickle.load(fichier)
-with open(path + 'prec_LMDZ', 'rb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    prec_LMDZ = pickle.load(fichier)
+path = './data/'
+data_input = 'pickle' # 'pickle' or 'nc'
+
+# option 1: embedded files (pickle) -> requires the same version of pandas
+# TODO : add variable description and units
+if data_input == 'pickle':
+    with open(path + 'prec_LMDZ', 'rb') as fichier:
+        # precipitation amount in kg.m2.day-1
+        prec_LMDZ = pickle.load(fichier)
+    with open(path + 'sp_LMDZ', 'rb') as fichier:
+        # mean surface pressure in hPa
+        sp_LMDZ = pickle.load(fichier)
+    with open(path + 'temp_LMDZ', 'rb') as fichier:
+        # mean daily surface temperature in Kelvin
+        temp_LMDZ = pickle.load(fichier)
+    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+        # mean isotopique composition of precipitation in per mil
+        precipd18_LMDZ = pickle.load(fichier)
+    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+        # mean isotopique composition of precipitation in per mil
+        precipdD_LMDZ = pickle.load(fichier)
+    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+        # boolean mask for Antarctique definition
+        mask_ocean_LMDZ = pickle.load(fichier)
+    with open(path + 'elevation', 'rb') as fichier:
+        # high resolution elevation measurements in meters
+        elevation = pickle.load(fichier)
+
+elif data_input == 'nc':
+    data.extract_LMDZiso.extract_and_save(path)
+    with open(path + 'prec_LMDZ', 'rb') as fichier:
+        # precipitation amount in kg.m2.day-1
+        prec_LMDZ = pickle.load(fichier)
+    with open(path + 'sp_LMDZ', 'rb') as fichier:
+        # mean surface pressure in hPa
+        sp_LMDZ = pickle.load(fichier)
+    with open(path + 'temp_LMDZ', 'rb') as fichier:
+        # mean daily surface temperature in Kelvin
+        temp_LMDZ = pickle.load(fichier)
+    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+        # mean isotopique composition of precipitation in per mil
+        precipd18_LMDZ = pickle.load(fichier)
+    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+        # mean isotopique composition of precipitation in per mil
+        precipdD_LMDZ = pickle.load(fichier)
+    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+        # boolean mask for Antarctique definition
+        mask_ocean_LMDZ = pickle.load(fichier)
+    with open(path + 'elevation', 'rb') as fichier:
+        # high resolution elevation measurements in meters
+        elevation = pickle.load(fichier)
+#     # TODO : message d'erreur
+else:
+    raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
 
 #===========================================
 # selecting grid point:
