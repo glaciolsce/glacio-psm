@@ -1,11 +1,13 @@
 import numpy as np
 import scipy.interpolate
 import scipy.stats
-from utils import utils
+# from src.utils.utils import utils
+import src.snow_physic as physics
 
-
-def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput):
+def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput):
     """
+    VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
+    physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
     :param time: 1D ndarray: timestamp: seconds since 1970-01-01
     :param temp: 1D ndarray: temperature in Kelvins
     :param prec: 1D ndarray: precipiation amount in kg.m-2
@@ -92,7 +94,7 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level,
     # =======================================================================================
 
     if noise_level > 0:
-        d18O_interp = utils.stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, depthwe)
+        d18O_interp = physics.stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, depthwe)
 
     # =======================================================================================
     # STEP 4 densification (+"interpolation" to even snow depth)
@@ -100,7 +102,7 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level,
 
     if np.size(rho) == 1:
 
-        depth_snow, rhod = utils.DensityHL_we(depthwe, rho_surface, temp_mean,
+        depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
                                               accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
@@ -120,7 +122,7 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level,
 
     else: #we apply a polynomial model of densification
 
-        depth_snow, rhod = utils.Density_from_rho(depthwe, rho)
+        depth_snow, rhod = physics.Density_from_rho(depthwe, rho)
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
 
@@ -136,7 +138,7 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level,
     # =======================================================================================
 
     sp = np.mean(sp)
-    sigma18, sigmaD = utils.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+    sigma18, sigmaD = physics.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
 
     del sp
     del temp_mean
@@ -146,8 +148,8 @@ def Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level,
 
     # ===================================================================================================================================
 
-    d18O_diff = utils.Diffuse_record_1D(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
-    dD_diff = utils.Diffuse_record_1D(dD_even, sigmaD / 100, res)
+    d18O_diff = physics.Diffuse_record_1D(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
+    dD_diff = physics.Diffuse_record_1D(dD_even, sigmaD / 100, res)
 
     # ===================================================================================================================================
     # Fill output arrays:

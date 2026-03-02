@@ -1,6 +1,6 @@
 import xarray as xr
 import numpy as np
-from utils import Profil_gen
+from src import VFC_generator
 import scipy.stats
 import matplotlib.pyplot as plt
 import datetime as dt
@@ -99,6 +99,8 @@ else:
 lat = slice(-60, None)
 # lon =
 
+
+
 prec = prec_LMDZ.sel(lat=lat)
 sp = sp_LMDZ.sel(lat=lat)
 temp = temp_LMDZ.sel(lat=lat)
@@ -149,7 +151,7 @@ time = time.broadcast_like(sp)
              # nopython=True, target='parallel'), target='parallel'
 def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
     depth_out[:], time_out[:], d18O_out[:], d18O_diff_out[:], dD_out[:], dD_diff_out[:], rho_out[:], sigma18_out[:], sigmaD_out[:] = \
-        Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
+        VFC_generator.Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
 #=================================================
 # chunk size might be a way to optimise the // of the code
@@ -195,34 +197,90 @@ end_time = tm.time()
 elapsed_time = end_time - start_time
 print(f"Temps écoulé : {elapsed_time} secondes")
 # results with full Antarctica (resulting in cores of 150m...) 17398.510841608047 sec
+
 #===========================================
-# Resampling icecore
+# Saving outputs icecore in pickle
 #===========================================
-resolution = 0.005 #in meters of snow
-#  m of snow :
-depth_max = 10
-depth_out = np.arange(resolution, depth_max, resolution)
+path_out = 'D:/Data/VFC_Antarctica_full/'
 
-time_resampled = scipy.stats.binned_statistic(depth_out, time, bins=depth_out)[0]
-d18O_resampled = scipy.stats.binned_statistic(depth_out, d18O, bins=depth_out)[0]
-d18O_diff_resampled = scipy.stats.binned_statistic(depth, d18O_diff, bins=depth_out)[0]
-dD_resampled = scipy.stats.binned_statistic(depth, dD, bins=depth_out)[0]
-dD_diff_resampled = scipy.stats.binned_statistic(depth, dD_diff, bins=depth_out)[0]
-rho_resampled = scipy.stats.binned_statistic(depth, rho, bins=depth_out)[0]
-sigma18_resampled = scipy.stats.binned_statistic(depth, sigma18, bins=depth_out)[0]
-sigmaD_resampled = scipy.stats.binned_statistic(depth, sigmaD, bins=depth_out)[0]
+model = '1mm_noise_0'
 
-time_dt = fonction_convert_to_datetime(time)
-time_resampled_dt = fonction_convert_to_datetime(time_resampled)
+nb_script = 'a'
 
-plt.figure(2)
-plt.title('Time vs isotopic signal')
-plt.plot(time_dt, d18O_diff, label='interm. + compaction + diffusion')
-plt.plot(time_resampled_dt, d18O_diff_resampled, label='interm. + compaction + diffusion + resampling')
-plt.xlabel('depth(m)')
-plt.ylabel('d18 (per mil)')
+with open(path_out + 'depth_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(depth_out, fichier)
 
-#==========================================================================================================
-# Parallélisation
-#========================================================================================================
+with open(path_out + 'time_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(time_out, fichier)
 
+with open(path_out + 'd18O_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(d18O_out, fichier)
+
+with open(path_out + 'd18O_diff_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(d18O_diff_out, fichier)
+
+with open(path_out + 'dD_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(dD_out, fichier)
+
+with open(path_out + 'dD_diff_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(dD_diff_out, fichier)
+
+with open(path_out + 'rho_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(rho_out, fichier)
+
+with open(path_out + 'sigma18_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(sigma18_out, fichier)
+
+with open(path_out + 'sigmaD_out' + '_' + model,
+          'wb') as fichier:
+    # Enregistrer le DataFrame dans le fichier
+    pickle.dump(sigmaD_out, fichier)
+
+# #===========================================
+# # Resampling icecore TODO: the resampling does not take into account the non-constant density (so mass) of each 1mm !
+# TODO: Working on Resampling package
+# #===========================================
+# resolution = 0.005 #in meters of snow
+# #  m of snow :
+# depth_max = 10
+# depth_out = np.arange(resolution, depth_max, resolution)
+#
+# time_resampled = scipy.stats.binned_statistic(depth_out, time, bins=depth_out)[0]
+# d18O_resampled = scipy.stats.binned_statistic(depth_out, d18O, bins=depth_out)[0]
+# d18O_diff_resampled = scipy.stats.binned_statistic(depth, d18O_diff, bins=depth_out)[0]
+# dD_resampled = scipy.stats.binned_statistic(depth, dD, bins=depth_out)[0]
+# dD_diff_resampled = scipy.stats.binned_statistic(depth, dD_diff, bins=depth_out)[0]
+# rho_resampled = scipy.stats.binned_statistic(depth, rho, bins=depth_out)[0]
+# sigma18_resampled = scipy.stats.binned_statistic(depth, sigma18, bins=depth_out)[0]
+# sigmaD_resampled = scipy.stats.binned_statistic(depth, sigmaD, bins=depth_out)[0]
+#
+# time_dt = fonction_convert_to_datetime(time)
+# time_resampled_dt = fonction_convert_to_datetime(time_resampled)
+#
+# plt.figure(2)
+# plt.title('Time vs isotopic signal')
+# plt.plot(time_dt, d18O_diff, label='interm. + compaction + diffusion')
+# plt.plot(time_resampled_dt, d18O_diff_resampled, label='interm. + compaction + diffusion + resampling')
+# plt.xlabel('depth(m)')
+# plt.ylabel('d18 (per mil)')
+#
+# #==========================================================================================================
+# # Parallélisation
+# #========================================================================================================
+#

@@ -1,11 +1,12 @@
 import xarray as xr
 import numpy as np
-from utils import Profil_gen
+from src import VFC_generator
 import scipy.stats
 import matplotlib.pyplot as plt
 import datetime as dt
 import pickle
 import time as tm
+
 def delta_from_q(iso, qiso, qtot):
     Rsmow = {'18O': 2005.2e-6, 'D': 155.76e-6}
     """
@@ -94,7 +95,7 @@ else:
 # selecting grid point:
 LON = [122.0, ]
 LAT = [-80.0, ]
-NAME = ['DC', 'ASUMA Stop0', '']
+NAME = ['DC']
 prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 temp_LMDZ = temp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
@@ -133,7 +134,7 @@ noise_scale = 0
 #===============================================================================
 start_time = tm.time()
 
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = Profil_gen.Profile_gen_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
+depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
 end_time = tm.time()
 

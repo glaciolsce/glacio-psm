@@ -251,6 +251,7 @@ def DensityHL_we(depthwe, rho, Tmean, accu):
     return depthsnow, rhod
 
 def Density_from_rho(depthwe, rho_poly):
+
     rhosurf = np.polyval(rho_poly, 0)
     depth_sunc = depthwe * 997 / rhosurf  # depth snow uncompacted
 

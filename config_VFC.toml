@@ -1,0 +1,20 @@
+title = "config file for VFC generation"
+
+[paths]
+input = "C:/"
+output = "C:/"
+
+[stratigraphic noise]
+enabled = false
+noise_scale =
+noise_level =
+
+[database.temp_targets]
+cpu = 79.5
+case = 72.0
+
+
+
+
+
+

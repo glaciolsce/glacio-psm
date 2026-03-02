@@ -2,13 +2,12 @@ import xarray as xr
 import numpy as np
 import matplotlib.pyplot as plt
 import pickle
-import datetime as dt
 import pandas as pd
 import cartopy.crs as ccrs
 import matplotlib.colors as mpcolor
 
 import data.extract_LMDZiso
-from utils import Projection_lib as pj_lib, Profil_gen
+from src.utils import Projection_lib as pj_lib
 
 #===============================================================
 # load data
