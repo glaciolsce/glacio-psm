@@ -1,7 +1,7 @@
 # GLACIO PSM
 
-GLACIO PSM is the Proxi Snow Model developed at LSCE by GLACIO team.
-This model is made to build ice cores using isotopic enabled atmospheric model outputs (isotopic composition of precipitation, etc.).
+GLACIO PSM is the Proxy System Model developed at LSCE (Laboratoire des Sciences du Climat et de l'Environnement) by GLACIO team (https://www.lsce.ipsl.fr/archives-traceurs/glaccios/).
+This model is made to build modeled ice cores using isotopic enabled atmospheric model outputs (isotopic composition of precipitation, etc.).
 Here after VFC (Virtual Firn Cores) refers to first version of the model only designed for firn.
 
 # References
