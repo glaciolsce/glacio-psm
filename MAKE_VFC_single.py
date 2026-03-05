@@ -1,6 +1,7 @@
 import xarray as xr
 import numpy as np
 from src import VFC_generator
+from data import extract_LMDZiso
 import scipy.stats
 import matplotlib.pyplot as plt
 import datetime as dt
@@ -35,61 +36,45 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 #===============================================================
 # load data
 #===============================================================
+# path = 'D:/data/LMDZ_iso_NEW/'
+# outputs = './data/'
+# extract_LMDZiso.extract_and_save(path, outputs)
 
-path = './data/'
-data_input = 'pickle' # 'pickle' or 'nc'
+path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
 
-# option 1: embedded files (pickle) -> requires the same version of pandas
-# TODO : add variable description and units
-if data_input == 'pickle':
-    with open(path + 'prec_LMDZ', 'rb') as fichier:
-        # precipitation amount in kg.m2.day-1
-        prec_LMDZ = pickle.load(fichier)
-    with open(path + 'sp_LMDZ', 'rb') as fichier:
-        # mean surface pressure in hPa
-        sp_LMDZ = pickle.load(fichier)
-    with open(path + 'temp_LMDZ', 'rb') as fichier:
-        # mean daily surface temperature in Kelvin
-        temp_LMDZ = pickle.load(fichier)
-    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipd18_LMDZ = pickle.load(fichier)
-    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipdD_LMDZ = pickle.load(fichier)
-    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-        # boolean mask for Antarctique definition
-        mask_ocean_LMDZ = pickle.load(fichier)
-    with open(path + 'elevation', 'rb') as fichier:
-        # high resolution elevation measurements in meters
-        elevation = pickle.load(fichier)
+prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
+prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
+sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
+prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
+temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
-elif data_input == 'nc':
-    data.extract_LMDZiso.extract_and_save(path)
-    with open(path + 'prec_LMDZ', 'rb') as fichier:
-        # precipitation amount in kg.m2.day-1
-        prec_LMDZ = pickle.load(fichier)
-    with open(path + 'sp_LMDZ', 'rb') as fichier:
-        # mean surface pressure in hPa
-        sp_LMDZ = pickle.load(fichier)
-    with open(path + 'temp_LMDZ', 'rb') as fichier:
-        # mean daily surface temperature in Kelvin
-        temp_LMDZ = pickle.load(fichier)
-    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipd18_LMDZ = pickle.load(fichier)
-    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipdD_LMDZ = pickle.load(fichier)
-    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-        # boolean mask for Antarctique definition
-        mask_ocean_LMDZ = pickle.load(fichier)
-    with open(path + 'elevation', 'rb') as fichier:
-        # high resolution elevation measurements in meters
-        elevation = pickle.load(fichier)
-#     # TODO : message d'erreur
-else:
-    raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
+#
+#
+#
+#     with open(path + 'prec_LMDZ', 'rb') as fichier:
+#         # precipitation amount in kg.m2.day-1
+#         prec_LMDZ = pickle.load(fichier)
+#     with open(path + 'sp_LMDZ', 'rb') as fichier:
+#         # mean surface pressure in hPa
+#         sp_LMDZ = pickle.load(fichier)
+#     with open(path + 'temp_LMDZ', 'rb') as fichier:
+#         # mean daily surface temperature in Kelvin
+#         temp_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipd18_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipdD_LMDZ = pickle.load(fichier)
+#     with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+#         # boolean mask for Antarctique definition
+#         mask_ocean_LMDZ = pickle.load(fichier)
+#     with open(path + 'elevation', 'rb') as fichier:
+#         # high resolution elevation measurements in meters
+#         elevation = pickle.load(fichier)
+# #     # TODO : message d'erreur
+# else:
+#     raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
 
 #===========================================
 # selecting grid point:
@@ -99,8 +84,8 @@ NAME = ['DC']
 prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 temp_LMDZ = temp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
-precipd18_LMDZ = precipd18_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
-precipdD_LMDZ = precipdD_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
+precipd18_LMDZ = prec_d18.sel(lon = LON, lat = LAT, method="nearest")
+precipdD_LMDZ = prec_dD.sel(lon = LON, lat = LAT, method="nearest")
 #========================================================================================================================
 
 time_LMDZ = prec_LMDZ.time.values
@@ -121,9 +106,13 @@ precipd18O = precipd18O.values
 precipdD = precipdD.values
 sp = sp.values
 rho = [400.] #ou un polynome
-depth_max = (np.sum(prec) / rho * 997) /1000 #total amount of snow in m
+
+# rho = rho*np.ones(len(time))
+rho = np.random.uniform(350, 450, len(time))
+
+depth_max = (np.sum(prec) / np.mean(rho) * 997) /1000 #total amount of snow in m
 res = 1e-3 #snow resolution for calculation of the VFC (m)
-depth_comput = np.arange(0, depth_max, res)
+depth_comput = np.arange(0, depth_max, res) #computation grid for VFC (mètre)
 
 #define stratigraphic noise:
 noise_level = 0
@@ -134,7 +123,8 @@ noise_scale = 0
 #===============================================================================
 start_time = tm.time()
 
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
+depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
+    time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
 
 end_time = tm.time()
 
@@ -143,6 +133,24 @@ print(f"Temps écoulé : {elapsed_time} secondes")
 #==================================================================
 #plot
 #==================================================================
+
+# if needed for maps:
+# # ========================================================
+# # Mask ocean:
+# # ========================================================
+# # path_model_outputs = 'C:/Users/cleroy/Documents/donnees_temp/'
+# mask_ocean = xr.open_mfdataset(path_model_outputs + 'pourc_lic_LMDZ6iso-nd144climato_201608_day_ANT.nc')[
+#     'pourc_lic'].mean('time_counter')
+# mask_ocean = mask_ocean > 0
+# mask_ocean = mask_ocean.assign_coords(lon=(mask_ocean.lon + 180) % 360 - 180)
+# mask_ocean = mask_ocean.transpose('lon', 'lat')
+#
+# # ========================================================
+# # elevation:
+# # ========================================================
+#
+# file_path_surface_height = path_topography + 'Antarctica_topo_data_Timmermann.nc'
+# elevation = xr.open_dataset(file_path_surface_height)
 
 plt.figure(1)
 plt.title('isotopic signal vs Depth')

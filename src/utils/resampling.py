@@ -14,29 +14,57 @@ import pandas as pd
 # LOAD 1mm resolution outputs
 #=================================================================================
 
-path = 'D:/Data/VFC_Antarctica_full/'
+path = 'D:/Data/VFC_Antarctica_full/VFC_high_res/'
 
-with open(path + 'd18O_diff_out_1mm_noise_0', 'rb') as fichier:
-    # precipitation amount in kg.m2.day-1
-    d18O_diff = pickle.load(fichier)
-with open(path + 'd18O_out_1mm_noise_0', 'rb') as fichier:
-    # mean surface pressure in hPa
-    d18O = pickle.load(fichier)
-with open(path + 'depth_out_1mm_noise_0', 'rb') as fichier:
-    # mean daily surface temperature in Kelvin
-    depth = pickle.load(fichier)
-with open(path + 'time_out_1mm_noise_0', 'rb') as fichier:
-    # mean isotopique composition of precipitation in per mil
-    time = pickle.load(fichier)
-with open(path + 'dD_out_1mm_noise_0', 'rb') as fichier:
-    # mean isotopique composition of precipitation in per mil
-    dD = pickle.load(fichier)
-with open(path + 'dD_diff_out_1mm_noise_0', 'rb') as fichier:
-    # boolean mask for Antarctique definition
-    dD_diff = pickle.load(fichier)
-with open(path + 'rho_out_1mm_noise_0', 'rb') as fichier:
-    # high resolution elevation measurements in meters
-    rho = pickle.load(fichier)
+d18O_diff = xr.open_dataarray(path + 'd18O_diff_out_1mm_noise_0.nc')
+d18O_diff = xr.open_dataarray(path + 'd18O_out_1mm_noise_0.nc')
+
+depth = xr.open_dataarray(path +'depth_out_1mm_noise_0.nc')
+d18O = xr.open_dataarray(path +'d18O_out_1mm_noise_0.nc')
+d18O_diff = xr.open_dataarray(path +'d18O_diff_out_1mm_noise_0.nc')
+time = xr.open_dataarray(path +'time_out_1mm_noise_0.nc')
+dD = xr.open_dataarray(path +'dD_out_1mm_noise_0.nc')
+dD_diff = xr.open_dataarray(path +'dD_diff_out_1mm_noise_0.nc')
+rho = xr.open_dataarray(path +'rho_out_1mm_noise_0.nc')
+
+#
+# with open(path + 'depth_out_1mm_noise_0', 'rb') as fichier:
+#     # mean daily surface temperature in Kelvin
+#     depth = pickle.load(fichier)
+# with open(path + 'time_out_1mm_noise_0', 'rb') as fichier:
+#     # mean isotopique composition of precipitation in per mil
+#     time = pickle.load(fichier)
+# with open(path + 'dD_out_1mm_noise_0', 'rb') as fichier:
+#     # mean isotopique composition of precipitation in per mil
+#     dD = pickle.load(fichier)
+# with open(path + 'dD_diff_out_1mm_noise_0', 'rb') as fichier:
+#     # boolean mask for Antarctique definition
+#     dD_diff = pickle.load(fichier)
+# with open(path + 'rho_out_1mm_noise_0', 'rb') as fichier:
+#     # high resolution elevation measurements in meters
+#     rho = pickle.load(fichier)
+
+# with open(path + 'd18O_diff_out_1mm_noise_0', 'rb') as fichier:
+#     # precipitation amount in kg.m2.day-1
+#     d18O_diff = pickle.load(fichier)
+# with open(path + 'd18O_out_1mm_noise_0', 'rb') as fichier:
+#     # mean surface pressure in hPa
+#     d18O = pickle.load(fichier)
+# with open(path + 'depth_out_1mm_noise_0', 'rb') as fichier:
+#     # mean daily surface temperature in Kelvin
+#     depth = pickle.load(fichier)
+# with open(path + 'time_out_1mm_noise_0', 'rb') as fichier:
+#     # mean isotopique composition of precipitation in per mil
+#     time = pickle.load(fichier)
+# with open(path + 'dD_out_1mm_noise_0', 'rb') as fichier:
+#     # mean isotopique composition of precipitation in per mil
+#     dD = pickle.load(fichier)
+# with open(path + 'dD_diff_out_1mm_noise_0', 'rb') as fichier:
+#     # boolean mask for Antarctique definition
+#     dD_diff = pickle.load(fichier)
+# with open(path + 'rho_out_1mm_noise_0', 'rb') as fichier:
+#     # high resolution elevation measurements in meters
+#     rho = pickle.load(fichier)
 
 # ===========================================
 # Resampling icecore: by time
@@ -156,27 +184,10 @@ dD_diff_month = xr.apply_ufunc(
 
 path_out = 'D:/Data/VFC_Antarctica_full/'
 
-model = 'monthly'
-
-with open(path_out + 'd18O_monthly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_month, fichier)
-
-with open(path_out + 'd18O_diff_monthly' ,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_diff_month, fichier)
-
-with open(path_out + 'dD_monthly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_month, fichier)
-
-with open(path_out + 'dD_diff_monthly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_diff_month, fichier)
+d18O_month.to_netcdf(path_out +'d18O_monthly.nc')
+d18O_diff_month.to_netcdf(path_out +'d18O_diff_month.nc')
+dD_month.to_netcdf(path_out +'dD_monthly.nc')
+dD_diff_month.to_netcdf(path_out +'dD_diff_monthly.nc')
 
 #====================================================
 # new_resolution determination in timestamp
@@ -254,27 +265,34 @@ dD_diff_yearly = xr.apply_ufunc(
 
 path_out = 'D:/Data/VFC_Antarctica_full/'
 
-model = 'yearly'
+d18O_yearly.to_netcdf(path_out +'d18O_annual.nc')
+d18O_diff_yearly.to_netcdf(path_out +'d18O_diff_annual.nc')
+dD_yearly.to_netcdf(path_out +'dD_annual.nc')
+dD_diff_yearly.to_netcdf(path_out +'dD_diff_annual.nc')
 
-with open(path_out + 'd18O_yearly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_yearly, fichier)
-
-with open(path_out + 'd18O_diff_yearly' ,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_diff_yearly, fichier)
-
-with open(path_out + 'dD_yearly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_month, fichier)
-
-with open(path_out + 'dD_diff_yearly',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_diff_yearly, fichier)
+# path_out = 'D:/Data/VFC_Antarctica_full/'
+#
+# model = 'yearly'
+#
+# with open(path_out + 'd18O_yearly',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_yearly, fichier)
+#
+# with open(path_out + 'd18O_diff_yearly' ,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_diff_yearly, fichier)
+#
+# with open(path_out + 'dD_yearly',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(dD_month, fichier)
+#
+# with open(path_out + 'dD_diff_yearly',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(dD_diff_yearly, fichier)
 
 #====================================================
 # new_resolution determination in depth (m)
@@ -318,6 +336,34 @@ d18O_diff_new = xr.apply_ufunc(
     # dask_gufunc_kwargs=dict(output_sizes={"depth": depth_VFC['depth'].size}),
 )
 
+dD_new = xr.apply_ufunc(
+    resample_gufunc,
+    dD.load(),
+    depth.load(),
+    rho.load(),
+    newdepth.load(),
+    input_core_dims=[["z"], ["z"], ["z"], ["new_z"]],
+    output_core_dims=[["new_z"]],
+    # exclude_dims=set(("time", "poly")),          # "time" n’apparaît plus dans la sortie
+    dask="parallelized",
+    output_dtypes=[np.dtype("float64")],
+    # dask_gufunc_kwargs=dict(output_sizes={"depth": depth_VFC['depth'].size}),
+)
+
+dD_diff_new = xr.apply_ufunc(
+    resample_gufunc,
+    dD_diff.load(),
+    depth.load(),
+    rho.load(),
+    newdepth.load(),
+    input_core_dims=[["z"], ["z"], ["z"], ["new_z"]],
+    output_core_dims=[["new_z"]],
+    # exclude_dims=set(("time", "poly")),          # "time" n’apparaît plus dans la sortie
+    dask="parallelized",
+    output_dtypes=[np.dtype("float64")],
+    # dask_gufunc_kwargs=dict(output_sizes={"depth": depth_VFC['depth'].size}),
+)
+
 time_new = xr.apply_ufunc(
     resample_gufunc,
     time.load(),
@@ -338,24 +384,33 @@ time_new = xr.apply_ufunc(
 
 path_out = 'D:/Data/VFC_Antarctica_full/'
 
-with open(path_out + 'd18O_15mm_res',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_new, fichier)
+d18O_new.to_netcdf(path_out +'d18O_15mm.nc')
+d18O_diff_new.to_netcdf(path_out +'d18O_diff_15mm.nc')
+dD_new.to_netcdf(path_out +'dD_15mm.nc')
+dD_diff_new.to_netcdf(path_out +'dD_diff_15mm.nc')
+time_new.to_netcdf(path_out +'time_15mm.nc')
+newdepth.to_netcdf(path_out +'depth_15mm.nc')
 
-with open(path_out + 'd18O_diff_15mm_res',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_diff_new, fichier)
-
-with open(path_out + 'time_15mm_res',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(time_new, fichier)
-
-with open(path_out + 'depth_15mm_res',
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(newdepth, fichier)
+# path_out = 'D:/Data/VFC_Antarctica_full/'
+#
+# with open(path_out + 'd18O_15mm_res',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_new, fichier)
+#
+# with open(path_out + 'd18O_diff_15mm_res',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_diff_new, fichier)
+#
+# with open(path_out + 'time_15mm_res',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(time_new, fichier)
+#
+# with open(path_out + 'depth_15mm_res',
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(newdepth, fichier)
 
 #====================================================

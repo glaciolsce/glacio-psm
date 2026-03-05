@@ -4,7 +4,8 @@ import scipy.stats
 # from src.utils.utils import utils
 import src.snow_physic as physics
 
-def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput):
+def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
+                                   rho_surface, noise_level, noise_scale, depth_comput, rho_profil = None):
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -14,7 +15,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
     :param precipd18O: 1D ndarray: d18O of precipitation
     :param precipdD: 1D ndarray: dD of precipitation
     :param sp: 1D ndarray: surface pressure in hPa
-    :param rho: density of surface snow OR polynomial representation of density vs. depth [X^n , ..., X^0]
+    :param rho_profil: polynomial representation of density vs. depth [X^n , ..., X^0]
+    :param rho_surface: density of surface snow constant OR same size as time
     :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
     :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
     :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
@@ -34,7 +36,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
     #STEP 0: preparation
     # =======================================================================================
 
-    rho_surface = rho[-1]
+
 
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
@@ -57,7 +59,10 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
     # reverse time axis for computing cumsum of depth from present
     # =======================================================================================
 
-    depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to mmwe equivalent
+    if len(rho_surface) > 1:
+        depth_raw = np.cumsum(np.flip(prec*(rho_surface/np.mean(rho_surface)))) / 997
+    elif len(rho_surface) == 1:
+        depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to mmwe equivalent
 
     # flip arrays to go from 'past to present' timeseries to 'surface to bottom' ice core
     time_raw = np.flip(time)
@@ -66,7 +71,17 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
 
     res = depth_comput[1]
 
+    rho_surface = np.mean(rho_surface)
     depthwe = depth_comput * rho_surface / 997
+
+    # if len(rho_surface) > 1:
+    #     rho_surface = np.mean(rho_surface)
+    #     depthwe = depth_comput * rho_surface / 997
+    #
+    # elif len(rho_surface) == 1:
+    #     rho_surface = rho_surface[0]
+    #     depthwe = depth_comput * rho_surface / 997
+
 
     # =======================================================================================
     # STEP 2 INTERPOLATION (mass conservation)
@@ -100,10 +115,10 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
     # STEP 4 densification (+"interpolation" to even snow depth)
     # =======================================================================================
 
-    if np.size(rho) == 1:
+    if rho_profil == None:
 
         depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
-                                              accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
+                                                accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
         # depth_even = depth_bins
@@ -117,10 +132,10 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
         rho_even = scipy.stats.binned_statistic(depth_snow, rhod, bins=depth_bins)[0]
 
         depth_even = depth_bins[
-                     :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
+            :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
 
 
-    else: #we apply a polynomial model of densification
+    else:  # we apply a polynomial model of densification
 
         depth_snow, rhod = physics.Density_from_rho(depthwe, rho)
 
@@ -132,8 +147,9 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, r
         rho_even = scipy.stats.binned_statistic(depth_snow, rhod, bins=depth_bins)[0]
 
         depth_even = depth_bins[
-                     :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
-    # =======================================================================================
+            :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
+
+ # =======================================================================================
     # STEP 5 diffusion
     # =======================================================================================
 
