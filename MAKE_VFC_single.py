@@ -126,8 +126,8 @@ start_time = tm.time()
 
 depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
     time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput,
-    rho_surface = rho,
-    rho_profil=None,
+    rho_surface = None,
+    rho_profil = None,
     rho_profil_model='Snowpack')
 
 end_time = tm.time()
