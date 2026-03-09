@@ -108,7 +108,8 @@ sp = sp.values
 rho = [400.] #ou un polynome
 
 # rho = rho*np.ones(len(time))
-rho = np.random.uniform(350, 450, len(time))
+# rho = np.random.uniform(350, 450, len(time))
+
 
 depth_max = (np.sum(prec) / np.mean(rho) * 997) /1000 #total amount of snow in m
 res = 1e-3 #snow resolution for calculation of the VFC (m)
@@ -124,7 +125,10 @@ noise_scale = 0
 start_time = tm.time()
 
 depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
+    time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput,
+    rho_surface = rho,
+    rho_profil=None,
+    rho_profil_model='Snowpack')
 
 end_time = tm.time()
 

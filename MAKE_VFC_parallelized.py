@@ -1,6 +1,7 @@
 import xarray as xr
 import numpy as np
 from src import VFC_generator
+from data import extract_LMDZiso
 import scipy.stats
 import matplotlib.pyplot as plt
 import datetime as dt
@@ -53,7 +54,7 @@ if data_input == 'pickle':
         elevation = pickle.load(fichier)
 
 elif data_input == 'nc':
-    data.extract_LMDZiso.extract_and_save(path)
+    extract_LMDZiso.extract_and_save(path)
     with open(path + 'prec_LMDZ', 'rb') as fichier:
         # precipitation amount in kg.m2.day-1
         prec_LMDZ = pickle.load(fichier)
@@ -203,54 +204,65 @@ print(f"Temps écoulé : {elapsed_time} secondes")
 #===========================================
 path_out = 'D:/Data/VFC_Antarctica_full/'
 
-model = '1mm_noise_0'
+depth_out.to_netcdf(path_out +'depth_out_1mm_noise_0.nc')
+sigma18_out.to_netcdf(path_out +'sigma18_out_1mm_noise_0.nc')
+sigmaD_out.to_netcdf(path_out +'sigmaD_out_1mm_noise_0.nc')
+d18O_out.to_netcdf(path_out +'d18O_out_1mm_noise_0.nc')
+d18O_diff_out.to_netcdf(path_out +'d18O_diff_out_1mm_noise_0.nc')
+time_out.to_netcdf(path_out +'time_out_1mm_noise_0.nc')
+dD_out.to_netcdf(path_out +'dD_out_1mm_noise_0.nc')
+dD_diff_out.to_netcdf(path_out +'dD_diff_out_1mm_noise_0.nc')
+rho_out.to_netcdf(path_out +'rho_out_1mm_noise_0.nc')
 
-nb_script = 'a'
-
-with open(path_out + 'depth_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(depth_out, fichier)
-
-with open(path_out + 'time_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(time_out, fichier)
-
-with open(path_out + 'd18O_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_out, fichier)
-
-with open(path_out + 'd18O_diff_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(d18O_diff_out, fichier)
-
-with open(path_out + 'dD_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_out, fichier)
-
-with open(path_out + 'dD_diff_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(dD_diff_out, fichier)
-
-with open(path_out + 'rho_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(rho_out, fichier)
-
-with open(path_out + 'sigma18_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(sigma18_out, fichier)
-
-with open(path_out + 'sigmaD_out' + '_' + model,
-          'wb') as fichier:
-    # Enregistrer le DataFrame dans le fichier
-    pickle.dump(sigmaD_out, fichier)
+#
+# model = '1mm_noise_0'
+#
+# nb_script = 'a'
+#
+# with open(path_out + 'depth_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(depth_out, fichier)
+#
+# with open(path_out + 'time_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(time_out, fichier)
+#
+# with open(path_out + 'd18O_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_out, fichier)
+#
+# with open(path_out + 'd18O_diff_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(d18O_diff_out, fichier)
+#
+# with open(path_out + 'dD_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(dD_out, fichier)
+#
+# with open(path_out + 'dD_diff_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(dD_diff_out, fichier)
+#
+# with open(path_out + 'rho_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(rho_out, fichier)
+#
+# with open(path_out + 'sigma18_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(sigma18_out, fichier)
+#
+# with open(path_out + 'sigmaD_out' + '_' + model,
+#           'wb') as fichier:
+#     # Enregistrer le DataFrame dans le fichier
+#     pickle.dump(sigmaD_out, fichier)
 
 # #===========================================
 # # Resampling icecore TODO: the resampling does not take into account the non-constant density (so mass) of each 1mm !

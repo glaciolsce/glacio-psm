@@ -3,9 +3,14 @@ import scipy.interpolate
 import scipy.stats
 # from src.utils.utils import utils
 import src.snow_physic as physics
+import src.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
-                                   rho_surface, noise_level, noise_scale, depth_comput, rho_profil = None):
+                                   noise_level, noise_scale, depth_comput,
+                                   rho_surface = None,
+                                   rho_profil = None,
+                                   rho_profil_model = 'HL',
+                                   dom = 'Ant'):
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -16,7 +21,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     :param precipdD: 1D ndarray: dD of precipitation
     :param sp: 1D ndarray: surface pressure in hPa
     :param rho_profil: polynomial representation of density vs. depth [X^n , ..., X^0]
-    :param rho_surface: density of surface snow constant OR same size as time
+    :param rho_surface: density of surface snow constant OR same size as time IF 'None' => use of init_snowpack.py to determine
     :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
     :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
     :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
@@ -36,6 +41,20 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     #STEP 0: preparation
     # =======================================================================================
 
+    #domaine to use for surface snow or density profil calculation
+    if dom == 'Ant':
+        # param_snowtemperature = snow_pack.default_param_snowtemperature_antarctica()
+        param_logaccu = snow_pack.default_param_logaccu_antarctica()
+        param_surfacedensity = snow_pack.default_param_surfacedensity_antarctica()
+
+    elif dom == 'Green':
+        # param_snowtemperature = snow_pack.default_param_snowtemperature_greenland()
+        param_logaccu = snow_pack.default_param_logaccu_greenland()
+        param_surfacedensity = snow_pack.default_param_surfacedensity_greenland()
+
+    if np.mean(rho_surface) == None:
+        rho_surface = snow_pack.init_surfacedensity(np.mean(temp)-273.15,
+                                      param_surfacedensity)
 
 
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
@@ -117,8 +136,17 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     if rho_profil == None:
 
-        depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
-                                                accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
+
+
+        if rho_profil_model == 'HL':
+
+            depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
+                                                    accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
+        elif rho_profil_model == 'Snowpack':
+
+            snowpack_init = snow_pack.init_logaccu(temp_mean, param_logaccu)
+
+            depth_snow, rhod = physics.Density_from_Snowpack(depthwe, temp_mean, snowpack_init, rho_surface)
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
         # depth_even = depth_bins
@@ -137,7 +165,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     else:  # we apply a polynomial model of densification
 
-        depth_snow, rhod = physics.Density_from_rho(depthwe, rho)
+        depth_snow, rhod = physics.Density_from_rho_poly(depthwe, rho_profil)
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
 

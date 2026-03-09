@@ -1,4 +1,5 @@
 import numpy as np
+import src.init_snowpack as snow_pack
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
@@ -250,7 +251,7 @@ def DensityHL_we(depthwe, rho, Tmean, accu):
 
     return depthsnow, rhod
 
-def Density_from_rho(depthwe, rho_poly):
+def Density_from_rho_poly(depthwe, rho_poly):
 
     rhosurf = np.polyval(rho_poly, 0)
     depth_sunc = depthwe * 997 / rhosurf  # depth snow uncompacted
@@ -259,6 +260,28 @@ def Density_from_rho(depthwe, rho_poly):
     depth_os = np.concatenate([[0],depth_os])
 
     rhod = np.interp(depthwe, depth_os, np.polyval(rho_poly, depth_sunc))
+    depth_snow = np.interp(depthwe, depth_os, depth_sunc)
+
+    return depth_snow, rhod
+
+def Density_from_Snowpack(depthwe, temp_mean, init_logaccu, rho_surface):
+
+    depth_sunc = depthwe * 997 / rho_surface  # depth snow uncompacted
+
+    rho_z = snow_pack.init_snowdensity(depth_sunc[1:],
+                               temp_mean,
+                               init_logaccu,
+                               rho_surface)
+
+    depth_os = np.cumsum(np.diff(depth_sunc) / 997 * rho_z)
+    depth_os = np.concatenate([[0],depth_os])
+
+    rho_z = snow_pack.init_snowdensity(depth_sunc,
+                                       temp_mean,
+                                       init_logaccu,
+                                       rho_surface)
+
+    rhod = np.interp(depthwe, depth_os, rho_z)
     depth_snow = np.interp(depthwe, depth_os, depth_sunc)
 
     return depth_snow, rhod
