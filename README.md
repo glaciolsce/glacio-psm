@@ -7,11 +7,13 @@ Here after VFC (Virtual Firn Cores) refers to first version of the model only de
 # References
 
 Matlab source code (using temperature as isotopic signal) first published in:
-- Casado et al., 2020 (https://doi.org/10.5194/cp-16-1581-2020))
-Stratigraphic noise from:
-- Laepple et al., 2018 (https://doi.org/10.5194/tc-12-169-2018)
-Case study using isotopes composition outputs of isotopic-enabled GCM (Global Climate Model):
-- Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023)
+- Casado et al., 2020 (https://doi.org/10.5194/cp-16-1581-2020)) \
+Stratigraphic noise from: \
+- Laepple et al., 2018 (https://doi.org/10.5194/tc-12-169-2018) \
+SNOWPACK package:
+- Conesa et al., preprint https://egusphere.copernicus.org/preprints/2025/egusphere-2025-5504/
+Case study using isotopes composition outputs of isotopic-enabled GCM (Global Climate Model): \
+- Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023) \
 - Tcheng et al., preprint (https://doi.org/10.5194/egusphere-2025-2863)
 
 
