@@ -98,6 +98,7 @@ def DensityHL_1D(depth, rho, temp, accu):
     depthwe = A * t
 
     return depthwe, rho_prof
+
 def Diffuse_record_1D(dX, sigma, reso):
     # dX = d18O_interp.isel(x=X, y=Y)
     # sigma = sigma18[:, Y, X]
@@ -235,6 +236,7 @@ def Frac_eq(type, iso, T):
         raise ValueError("Type invalide. Utilisez 'Maj' ou 'El'.")
 
     return alpha
+
 def DensityHL_we(depthwe, rho, Tmean, accu):
     # Just a wrapper for fm.densityHL that takes as input depth in mmwe and returns depth in snow
     # There are probably more efficient ways to proceed...
@@ -250,19 +252,6 @@ def DensityHL_we(depthwe, rho, Tmean, accu):
     rhod = np.interp(depthwe, depthwe_HL, rhod)
 
     return depthsnow, rhod
-
-def Density_from_rho_poly(depthwe, rho_poly):
-
-    rhosurf = np.polyval(rho_poly, 0)
-    depth_sunc = depthwe * 997 / rhosurf  # depth snow uncompacted
-
-    depth_os = np.cumsum(np.diff(depth_sunc) / 997 * np.polyval(rho_poly, depth_sunc[1:]))
-    depth_os = np.concatenate([[0],depth_os])
-
-    rhod = np.interp(depthwe, depth_os, np.polyval(rho_poly, depth_sunc))
-    depth_snow = np.interp(depthwe, depth_os, depth_sunc)
-
-    return depth_snow, rhod
 
 def Density_from_Snowpack(depthwe, temp_mean, init_logaccu, rho_surface):
 
@@ -281,10 +270,26 @@ def Density_from_Snowpack(depthwe, temp_mean, init_logaccu, rho_surface):
                                        init_logaccu,
                                        rho_surface)
 
+    depth_snow = np.interp(depthwe, depth_os, depth_sunc)
     rhod = np.interp(depthwe, depth_os, rho_z)
+
+
+    return depth_snow, rhod
+
+def Density_from_rho_poly(depthwe, rho_poly):
+
+    rhosurf = np.polyval(rho_poly, 0)
+    depth_sunc = depthwe * 997 / rhosurf  # depth snow uncompacted
+
+    depth_os = np.cumsum(np.diff(depth_sunc) / 997 * np.polyval(rho_poly, depth_sunc[1:]))
+    depth_os = np.concatenate([[0],depth_os])
+
+    rhod = np.interp(depthwe, depth_os, np.polyval(rho_poly, depth_sunc))
     depth_snow = np.interp(depthwe, depth_os, depth_sunc)
 
     return depth_snow, rhod
+
+
 
 # Depthsnow_rho(depthwe,rho_pol):
 #

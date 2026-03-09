@@ -146,7 +146,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
             snowpack_init = snow_pack.init_logaccu(temp_mean, param_logaccu)
 
-            depth_snow, rhod = physics.Density_from_Snowpack(depthwe, temp_mean, snowpack_init, rho_surface)
+            depth_snow, rhod = physics.Density_from_Snowpack(depthwe, temp_mean-273.15, snowpack_init, rho_surface)
 
         depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
         # depth_even = depth_bins
