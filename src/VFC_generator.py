@@ -6,11 +6,7 @@ import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
-                                   noise_level, noise_scale, depth_comput,
-                                   rho_surface = None,
-                                   rho_profil = None,
-                                   rho_profil_model = 'Snowpack',
-                                   dom = 'Ant'):
+                                   noise_level, noise_scale, depth_comput):
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -36,6 +32,10 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     sigma18
     sigmaD
     """
+    rho_surface = None
+    rho_profil = None
+    rho_profil_model = 'Snowpack'
+    dom = 'Ant'
 
     # =======================================================================================
     #STEP 0: preparation
@@ -53,7 +53,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         param_surfacedensity = snow_pack.default_param_surfacedensity_greenland()
 
     if rho_surface is None:
-        rho_surface = [snow_pack.init_surfacedensity(np.mean(temp)-273.15,
+        rho_surface = [snow_pack.init_surfacedensity(np.nanmean(temp)-273.15,
                                       param_surfacedensity)]
 
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
@@ -100,7 +100,6 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     #     rho_surface = rho_surface[0]
     #     depthwe = depth_comput * rho_surface / 997
 
-
     # =======================================================================================
     # STEP 2 INTERPOLATION (mass conservation)
     # =======================================================================================
@@ -135,8 +134,6 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     if rho_profil == None:
 
-
-
         if rho_profil_model == 'HL':
 
             depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
@@ -160,7 +157,6 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
         depth_even = depth_bins[
             :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
-
 
     else:  # we apply a polynomial model of densification
 

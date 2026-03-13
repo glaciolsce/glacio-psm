@@ -25,60 +25,69 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 # load data
 #===============================================================
 
-path = './data/'
-data_input = 'pickle' # 'pickle' or 'nc'
+# path = './data/'
+# data_input = 'pickle' # 'pickle' or 'nc'
+#
+# # option 1: embedded files (pickle) -> requires the same version of pandas
+# # TODO : add variable description and units
+# if data_input == 'pickle':
+#     with open(path + 'prec_LMDZ', 'rb') as fichier:
+#         # precipitation amount in kg.m2.day-1
+#         prec_LMDZ = pickle.load(fichier)
+#     with open(path + 'sp_LMDZ', 'rb') as fichier:
+#         # mean surface pressure in hPa
+#         sp_LMDZ = pickle.load(fichier)
+#     with open(path + 'temp_LMDZ', 'rb') as fichier:
+#         # mean daily surface temperature in Kelvin
+#         temp_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipd18_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipdD_LMDZ = pickle.load(fichier)
+#     with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+#         # boolean mask for Antarctique definition
+#         mask_ocean_LMDZ = pickle.load(fichier)
+#     with open(path + 'elevation', 'rb') as fichier:
+#         # high resolution elevation measurements in meters
+#         elevation = pickle.load(fichier)
+#
+# elif data_input == 'nc':
+#     extract_LMDZiso.extract_and_save(path)
+#     with open(path + 'prec_LMDZ', 'rb') as fichier:
+#         # precipitation amount in kg.m2.day-1
+#         prec_LMDZ = pickle.load(fichier)
+#     with open(path + 'sp_LMDZ', 'rb') as fichier:
+#         # mean surface pressure in hPa
+#         sp_LMDZ = pickle.load(fichier)
+#     with open(path + 'temp_LMDZ', 'rb') as fichier:
+#         # mean daily surface temperature in Kelvin
+#         temp_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipd18_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipd18_LMDZ = pickle.load(fichier)
+#     with open(path + 'precipdD_LMDZ', 'rb') as fichier:
+#         # mean isotopique composition of precipitation in per mil
+#         precipdD_LMDZ = pickle.load(fichier)
+#     with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
+#         # boolean mask for Antarctique definition
+#         mask_ocean_LMDZ = pickle.load(fichier)
+#     with open(path + 'elevation', 'rb') as fichier:
+#         # high resolution elevation measurements in meters
+#         elevation = pickle.load(fichier)
+# #     # TODO : message d'erreur
+# else:
+#     raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
 
-# option 1: embedded files (pickle) -> requires the same version of pandas
-# TODO : add variable description and units
-if data_input == 'pickle':
-    with open(path + 'prec_LMDZ', 'rb') as fichier:
-        # precipitation amount in kg.m2.day-1
-        prec_LMDZ = pickle.load(fichier)
-    with open(path + 'sp_LMDZ', 'rb') as fichier:
-        # mean surface pressure in hPa
-        sp_LMDZ = pickle.load(fichier)
-    with open(path + 'temp_LMDZ', 'rb') as fichier:
-        # mean daily surface temperature in Kelvin
-        temp_LMDZ = pickle.load(fichier)
-    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipd18_LMDZ = pickle.load(fichier)
-    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipdD_LMDZ = pickle.load(fichier)
-    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-        # boolean mask for Antarctique definition
-        mask_ocean_LMDZ = pickle.load(fichier)
-    with open(path + 'elevation', 'rb') as fichier:
-        # high resolution elevation measurements in meters
-        elevation = pickle.load(fichier)
 
-elif data_input == 'nc':
-    extract_LMDZiso.extract_and_save(path)
-    with open(path + 'prec_LMDZ', 'rb') as fichier:
-        # precipitation amount in kg.m2.day-1
-        prec_LMDZ = pickle.load(fichier)
-    with open(path + 'sp_LMDZ', 'rb') as fichier:
-        # mean surface pressure in hPa
-        sp_LMDZ = pickle.load(fichier)
-    with open(path + 'temp_LMDZ', 'rb') as fichier:
-        # mean daily surface temperature in Kelvin
-        temp_LMDZ = pickle.load(fichier)
-    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipd18_LMDZ = pickle.load(fichier)
-    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipdD_LMDZ = pickle.load(fichier)
-    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-        # boolean mask for Antarctique definition
-        mask_ocean_LMDZ = pickle.load(fichier)
-    with open(path + 'elevation', 'rb') as fichier:
-        # high resolution elevation measurements in meters
-        elevation = pickle.load(fichier)
-#     # TODO : message d'erreur
-else:
-    raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
+path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
+
+prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
+prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
+sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
+prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
+temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
 #===========================================
 # selecting grid point:
@@ -97,16 +106,14 @@ else:
 # #===========================================
 #2 by coordinates:
 #===========================================
-lat = slice(-60, None)
-# lon =
+lat = slice(-85, None)
+lon = slice(0, 10)
 
-
-
-prec = prec_LMDZ.sel(lat=lat)
-sp = sp_LMDZ.sel(lat=lat)
-temp = temp_LMDZ.sel(lat=lat)
-precipd18O = precipd18_LMDZ.sel(lat=lat)
-precipdD = precipdD_LMDZ.sel(lat=lat)
+prec = prec_LMDZ.sel(lat=lat, lon=lon)
+sp = sp_LMDZ.sel(lat=lat, lon=lon)
+temp = temp_LMDZ.sel(lat=lat, lon=lon)
+precipd18O = prec_d18.sel(lat=lat, lon=lon)
+precipdD = prec_dD.sel(lat=lat, lon=lon)
 
 #===========================================
 # Define surface density OR density function
@@ -143,16 +150,23 @@ time = prec.time.values
 time = time.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
 
 time = xr.DataArray(time, dims="time")
+
+# temp = temp.sel(time=time)
+# prec = prec.sel(time=time)
+# precipd18O = precipd18O.sel(time=time)
+# precipdD = precipdD.sel(time=time)
+
 time = time.broadcast_like(sp)
+time = time.transpose("time", "lat", "lon")
 
 #=====================================================================================================================
 #Parrallelisation of the code
-@guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:])",
-             "(n), (n), (n), (n), (n), (), (k), (), (), (m) -> (m), (m), (m), (m), (m), (m), (m), (m), (m)")
+@guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:], float64[:])",
+             "(n), (n), (n), (n), (n), (), (), (), (m) -> (m), (m), (m), (m), (m), (m), (m), (m), (m)")
              # nopython=True, target='parallel'), target='parallel'
-def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
+def profile_gufunc(time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigma18_out, sigmaD_out):
     depth_out[:], time_out[:], d18O_out[:], d18O_diff_out[:], dD_out[:], dD_diff_out[:], rho_out[:], sigma18_out[:], sigmaD_out[:] = \
-        VFC_generator.Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, rho, noise_level, noise_scale, depth_comput)
+        VFC_generator.Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput)
 
 #=================================================
 # chunk size might be a way to optimise the // of the code
@@ -181,17 +195,18 @@ depth_out, time_out, d18O_out, d18O_diff_out, dD_out, dD_diff_out, rho_out, sigm
     precipd18O.load(),
     precipdD.load(),
     sp.load(),
-    rho.load(),
+    # rho.load(),
     noise_level.load(),
     noise_scale.load(),
     depth_comput.load(),
-    input_core_dims=[["time"], ["time"], ["time"], ["time"], ["time"], [], ["poly"], [], [], ["z"]],
+    input_core_dims=[["time"], ["time"], ["time"], ["time"], ["time"], [], [], [], ["z"]],
     output_core_dims=[["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"], ["z"]],
-    exclude_dims=set(("time", "poly")),          # "time" n’apparaît plus dans la sortie
+    exclude_dims=set(["time"]),          # "time" n’apparaît plus dans la sortie
     dask="parallelized",
     output_dtypes=[np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64"), np.dtype("float64")],
     # dask_gufunc_kwargs=dict(output_sizes={"depth": depth_VFC['depth'].size}),
 )
+
 
 end_time = tm.time()
 
