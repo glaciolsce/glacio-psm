@@ -1,0 +1,32 @@
+[project]
+name = "glacio-psm"
+version = "0.1.0"
+description = "Proxy Snow Model (PSM) developed at LSCE by GLACIO team"
+readme = "README.md"
+requires-python = ">=3.8"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.8",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+  "dask>=2023.5",
+  "h5netcdf>=1.1",
+  "h5py>=3.11.0",
+  "matplotlib>=3.7.5",
+  "numpy==1.21",
+  "pandas==1.5",
+  "pyqt6>=6.7.1",
+  "scipy>=1.10.1",
+  "setuptools==44.1",
+  "wheel==0.34.2",
+  "xarray==2022.3",
+]
+# [tool.uv.extra-build-dependencies]
+# pandas = [ "pkg_resources" ]
+scripts.glacio_psm = "glacio_psm.main:main"
