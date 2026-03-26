@@ -2,8 +2,8 @@ import numpy as np
 import scipy.interpolate
 import scipy.stats
 # from src.utils.utils import utils
-import src.snow_physic as physics
-import src.init_snowpack as snow_pack
+import glacio_psm.snow_physic as physics
+import glacio_psm.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
                                    noise_level, noise_scale, depth_comput,
@@ -242,3 +242,12 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     # ===================================================================================================================================
 
     return depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, rho_even, sigma18, sigmaD
+
+def resample_ice_cores(depth, time, d18O_diff, resolution=0.005, depth_max=10):
+    depth_out = np.arange(resolution, depth_max, resolution)
+
+    time_resampled = scipy.stats.binned_statistic(depth, time, bins=depth_out)[0]
+    d18O_diff_resampled = scipy.stats.binned_statistic(
+        depth, d18O_diff, bins=depth_out
+    )[0]
+    return time_resampled, d18O_diff_resampled

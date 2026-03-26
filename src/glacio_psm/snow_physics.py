@@ -1,5 +1,5 @@
 import numpy as np
-import src.init_snowpack as snow_pack
+import glacio_psm.init_snowpack as snow_pack
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
