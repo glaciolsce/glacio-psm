@@ -1,0 +1,7 @@
+# Ignore the input data (so that we don't commit it by accident :))
+data/*.nc
+
+# Ignore Python related dirs/files
+__pycache__/
+.venv/
+*.egg-info/
