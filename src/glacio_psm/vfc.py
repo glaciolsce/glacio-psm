@@ -2,7 +2,7 @@ import numpy as np
 import scipy.interpolate
 import scipy.stats
 # from src.utils.utils import utils
-import glacio_psm.snow_physic as physics
+import glacio_psm.snow_physics as physics
 import glacio_psm.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
