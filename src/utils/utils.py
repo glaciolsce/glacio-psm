@@ -14,6 +14,7 @@ def delta_from_q(iso, qiso, qtot):
     Riso = qiso / qtot
     delta = (Riso / Rsmow[iso] - 1.) * 1000.
     return delta
+
 def convert_to_datetime(timestamp_dates):
     #from timestamp
     res = dt.datetime(1900, 1, 1)
@@ -22,6 +23,7 @@ def convert_to_datetime(timestamp_dates):
     return res
 
 convert_to_datetime_vectorize = np.vectorize(convert_to_datetime)
+
 def convert_to_datetime_vect(vector):
 
     return convert_to_datetime_vectorize(vector)

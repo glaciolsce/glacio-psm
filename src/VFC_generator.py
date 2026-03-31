@@ -6,7 +6,7 @@ import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
-                                   noise_level, noise_scale, depth_comput):
+                                   noise_level, noise_scale, depth_comput, d18_from_temp=False):
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -34,7 +34,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     """
     rho_surface = None
     rho_profil = None
-    rho_profil_model = 'Snowpack'
+    rho_profil_model = 'HL'
     dom = 'Ant'
 
     # =======================================================================================
@@ -72,6 +72,9 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     d18O = np.where(mask_prec, precipd18O, np.nan)
     dD = np.where(mask_prec, precipdD, np.nan)
 
+    if d18_from_temp:
+        d18O = np.where(mask_prec, temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
+
     # =======================================================================================
     # STEP 1 ACCUMULATION in mass
     # reverse time axis for computing cumsum of depth from present
@@ -106,11 +109,14 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     mask_prec = ~np.isnan(d18O_raw)
 
-    d18O_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], d18O_raw[mask_prec], kind='next', bounds_error=False,
+    d18O_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], d18O_raw[mask_prec],
+                                             kind='next', bounds_error=False,
                                              fill_value="nan")(depthwe)
-    dD_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec], kind='next', bounds_error=False,
+    dD_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec],
+                                           kind='next', bounds_error=False,
                                            fill_value="nan")(depthwe)
-    time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec], kind='next', bounds_error=False,
+    time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec],
+                                             kind='next', bounds_error=False,
                                              fill_value="nan")(depthwe)
 
     # delete useless variables

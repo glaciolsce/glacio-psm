@@ -78,8 +78,8 @@ temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
 #===========================================
 # selecting grid point:
-LON = [122.0, ]
-LAT = [-80.0, ]
+LON = [123.3]
+LAT = [-75.1]
 NAME = ['DC']
 prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
@@ -163,29 +163,29 @@ plt.legend()
 #===========================================
 # Resampling icecore
 #===========================================
-resolution = 0.005 #in meters of snow
-#  m of snow :
-depth_max = 10
-depth_out = np.arange(resolution, depth_max, resolution)
-
-time_resampled = scipy.stats.binned_statistic(depth, time, bins=depth_out)[0]
-d18O_resampled = scipy.stats.binned_statistic(depth, d18O, bins=depth_out)[0]
-d18O_diff_resampled = scipy.stats.binned_statistic(depth, d18O_diff, bins=depth_out)[0]
-dD_resampled = scipy.stats.binned_statistic(depth, dD, bins=depth_out)[0]
-dD_diff_resampled = scipy.stats.binned_statistic(depth, dD_diff, bins=depth_out)[0]
-rho_resampled = scipy.stats.binned_statistic(depth, rho, bins=depth_out)[0]
-sigma18_resampled = scipy.stats.binned_statistic(depth, sigma18, bins=depth_out)[0]
-sigmaD_resampled = scipy.stats.binned_statistic(depth, sigmaD, bins=depth_out)[0]
-
-time_dt = fonction_convert_to_datetime(time)
-time_resampled_dt = fonction_convert_to_datetime(time_resampled)
-
-plt.figure(2)
-plt.title('Time vs isotopic signal')
-plt.plot(time_dt, d18O_diff, label='interm. + compaction + diffusion')
-plt.plot(time_resampled_dt, d18O_diff_resampled, label='interm. + compaction + diffusion + resampling')
-plt.xlabel('depth(m)')
-plt.ylabel('d18 (per mil)')
-plt.legend()
+# resolution = 0.005 #in meters of snow
+# #  m of snow :
+# depth_max = 10
+# depth_out = np.arange(resolution, depth_max, resolution)
+#
+# time_resampled = scipy.stats.binned_statistic(depth, time, bins=depth_out)[0]
+# d18O_resampled = scipy.stats.binned_statistic(depth, d18O, bins=depth_out)[0]
+# d18O_diff_resampled = scipy.stats.binned_statistic(depth, d18O_diff, bins=depth_out)[0]
+# dD_resampled = scipy.stats.binned_statistic(depth, dD, bins=depth_out)[0]
+# dD_diff_resampled = scipy.stats.binned_statistic(depth, dD_diff, bins=depth_out)[0]
+# rho_resampled = scipy.stats.binned_statistic(depth, rho, bins=depth_out)[0]
+# sigma18_resampled = scipy.stats.binned_statistic(depth, sigma18, bins=depth_out)[0]
+# sigmaD_resampled = scipy.stats.binned_statistic(depth, sigmaD, bins=depth_out)[0]
+#
+# time_dt = fonction_convert_to_datetime(time)
+# time_resampled_dt = fonction_convert_to_datetime(time_resampled)
+#
+# plt.figure(2)
+# plt.title('Time vs isotopic signal')
+# plt.plot(time_dt, d18O_diff, label='interm. + compaction + diffusion')
+# plt.plot(time_resampled_dt, d18O_diff_resampled, label='interm. + compaction + diffusion + resampling')
+# plt.xlabel('depth(m)')
+# plt.ylabel('d18 (per mil)')
+# plt.legend()
 
 plt.show()

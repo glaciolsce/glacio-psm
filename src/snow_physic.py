@@ -36,6 +36,7 @@ def Diffusionlength_1D(depth, rho, temp, sp, accu):
     sigmaD = np.sqrt(rho ** (-2) * varD)
 
     return sigma18, sigmaD
+
 def DensityHL_1D(depth, rho, temp, accu):
 
     # Constants
@@ -146,6 +147,7 @@ def Diffuse_record_1D(dX, sigma, reso):
             dX_diff[start_index + i] = np.sum(rec * kernel)
 
     return dX_diff
+
 def Diffusivity(rho, temp, sp):
     # Set physical constants
     kR = 8.314478  # Gas constant (J/(K * mol))

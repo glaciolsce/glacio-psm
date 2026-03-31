@@ -106,8 +106,8 @@ temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 # #===========================================
 #2 by coordinates:
 #===========================================
-lat = slice(-85, None)
-lon = slice(0, 10)
+lat = slice(-72, -78)
+lon = slice(120, 125)
 
 prec = prec_LMDZ.sel(lat=lat, lon=lon)
 sp = sp_LMDZ.sel(lat=lat, lon=lon)
@@ -214,20 +214,53 @@ elapsed_time = end_time - start_time
 print(f"Temps écoulé : {elapsed_time} secondes")
 # results with full Antarctica (resulting in cores of 150m...) 17398.510841608047 sec
 
+
+LON = [123.3]
+LAT = [-75.1]
+NAME = ['DC']
+depth = depth_comput.sel(lon=LON, lat=LAT, method="nearest").values.squeeze()
+time = time_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
+d18O = d18O_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
+d18O_diff = d18O_diff_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
+
+from src.utils import utils
+time = utils.convert_to_datetime_vectorize(time)
+time = utils.convert_to_decimalyear_vectorize(time)
+
+plt.figure(1)
+plt.title('Test calculation at DC')
+plt.plot(depth, d18O, label = 'd18O ')
+plt.plot(depth, d18O_diff, label = 'd18O + diff.')
+
+plt.xlabel('depth (m)')
+plt.ylabel('d18O (per mil)')
+plt.legend()
+
+plt.figure(2)
+plt.title('Test calculation at DC')
+plt.plot(time, d18O, label = 'd18O ')
+plt.plot(time, d18O_diff, label = 'd18O + diff.')
+
+plt.xlabel('time')
+plt.ylabel('d18O (per mil)')
+plt.legend()
+
+
+plt.show()
 #===========================================
 # Saving outputs icecore in pickle
 #===========================================
-path_out = 'D:/Data/VFC_Antarctica_full/'
-
-depth_out.to_netcdf(path_out +'depth_out_1mm_noise_0.nc')
-sigma18_out.to_netcdf(path_out +'sigma18_out_1mm_noise_0.nc')
-sigmaD_out.to_netcdf(path_out +'sigmaD_out_1mm_noise_0.nc')
-d18O_out.to_netcdf(path_out +'d18O_out_1mm_noise_0.nc')
-d18O_diff_out.to_netcdf(path_out +'d18O_diff_out_1mm_noise_0.nc')
-time_out.to_netcdf(path_out +'time_out_1mm_noise_0.nc')
-dD_out.to_netcdf(path_out +'dD_out_1mm_noise_0.nc')
-dD_diff_out.to_netcdf(path_out +'dD_diff_out_1mm_noise_0.nc')
-rho_out.to_netcdf(path_out +'rho_out_1mm_noise_0.nc')
+# path_out = 'D:/Data/VFC_Antarctica_full/'
+#
+# depth_out.to_netcdf(path_out +'depth_out_1mm_noise_0.nc')
+# sigma18_out.to_netcdf(path_out +'sigma18_out_1mm_noise_0.nc')
+# sigmaD_out.to_netcdf(path_out +'sigmaD_out_1mm_noise_0.nc')
+# d18O_out.to_netcdf(path_out +'d18O_out_1mm_noise_0.nc')
+# d18O_diff_out.to_netcdf(path_out +'d18O_diff_out_1mm_noise_0.nc')
+# time_out.to_netcdf(path_out +'time_out_1mm_noise_0.nc')
+# dD_out.to_netcdf(path_out +'dD_out_1mm_noise_0.nc')
+# dD_diff_out.to_netcdf(path_out +'dD_diff_out_1mm_noise_0.nc')
+# rho_out.to_netcdf(path_out +'rho_out_1mm_noise_0.nc')
 
 #
 # model = '1mm_noise_0'
