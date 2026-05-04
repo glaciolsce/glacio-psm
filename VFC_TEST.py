@@ -14,34 +14,11 @@ from src.utils import Projection_lib as pj_lib
 #===============================================================
 
 path = './data/'
-data_input = 'pickle' # 'pickle' or 'nc'
+data_input = 'nc' # 'nc'
 
 # option 1: embedded files (pickle) -> requires the same version of pandas
 # TODO : add variable description and units
-if data_input == 'pickle':
-    with open(path + 'prec_LMDZ', 'rb') as fichier:
-        # precipitation amount in kg.m2.day-1
-        prec_LMDZ = pickle.load(fichier)
-    with open(path + 'sp_LMDZ', 'rb') as fichier:
-        # mean surface pressure in hPa
-        sp_LMDZ = pickle.load(fichier)
-    with open(path + 'temp_LMDZ', 'rb') as fichier:
-        # mean daily surface temperature in Kelvin
-        temp_LMDZ = pickle.load(fichier)
-    with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipd18_LMDZ = pickle.load(fichier)
-    with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-        # mean isotopique composition of precipitation in per mil
-        precipdD_LMDZ = pickle.load(fichier)
-    with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-        # boolean mask for Antarctique definition
-        mask_ocean_LMDZ = pickle.load(fichier)
-    with open(path + 'elevation', 'rb') as fichier:
-        # high resolution elevation measurements in meters
-        elevation = pickle.load(fichier)
-
-elif data_input == 'nc':
+if data_input == 'nc':
     data.extract_LMDZiso.extract_and_save(path)
     with open(path + 'prec_LMDZ', 'rb') as fichier:
         # precipitation amount in kg.m2.day-1
@@ -83,8 +60,8 @@ X, Y = pj_lib.stereosouth_lonlat2xy(lon, lat)
 #===============================================================
 
 # TODO : convert icecores = pd.DataFrame(np.c_[X, Y], columns=['lon', 'lat'])
-LON = [122.0, 135.28, 11.6]
-LAT = [-80.0, -69.64, -71.3]
+LON = [123.3, 135.28, 11.6]
+LAT = [-75.1, -69.64, -71.3]
 NAME = ['DC', 'ASUMA Stop0', 'IC10NAB5']
 
 ice_core_list = {'DC': {'lon': 122.0, 'lat': -80.0},

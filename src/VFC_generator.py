@@ -1,12 +1,14 @@
 import numpy as np
 import scipy.interpolate
 import scipy.stats
+import pandas as pd
 # from src.utils.utils import utils
 import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
-                                   noise_level, noise_scale, depth_comput, d18_from_temp=False):
+                                   noise_level, noise_scale, depth_comput, d18_from_temp=False,
+                                   rho_profil = None, rho_surface = None, thinning_profil = None):
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -21,6 +23,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
     :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
     :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
+    :param thining_profil: panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
     :return: 1D arrays correspind to:
     depth_even
     time_even
@@ -32,8 +35,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     sigma18
     sigmaD
     """
-    rho_surface = None
-    rho_profil = None
+
+    # rho_profil = None
     rho_profil_model = 'HL'
     dom = 'Ant'
 
@@ -53,8 +56,9 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         param_surfacedensity = snow_pack.default_param_surfacedensity_greenland()
 
     if rho_surface is None:
-        rho_surface = [snow_pack.init_surfacedensity(np.nanmean(temp)-273.15,
-                                      param_surfacedensity)]
+        # rho_surface = [snow_pack.init_surfacedensity(np.nanmean(temp)-273.15,
+        #                               param_surfacedensity)]
+        rho_surface = [350.]
 
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
@@ -115,9 +119,20 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     dD_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec],
                                            kind='next', bounds_error=False,
                                            fill_value="nan")(depthwe)
+    # time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec],
+    #                                          kind='next', bounds_error=False,
+    #                                          fill_value="nan")(depthwe)
+
     time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec],
-                                             kind='next', bounds_error=False,
-                                             fill_value="nan")(depthwe)
+                                             kind='linear', bounds_error=False,
+                                             fill_value="extrapolate")(depthwe)
+
+    # cleaning
+    mask_nan = ~np.isnan(d18O_interp)
+    d18O_interp = d18O_interp[mask_nan]
+    dD_interp = dD_interp[mask_nan]
+    time_interp = time_interp[mask_nan]
+    depthwe = depthwe[mask_nan]
 
     # delete useless variables
     del d18O_raw
@@ -137,6 +152,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     # =======================================================================================
     # STEP 4 densification (+"interpolation" to even snow depth)
     # =======================================================================================
+
 
     if rho_profil == None:
 
@@ -178,12 +194,103 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         depth_even = depth_bins[
             :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
 
+    # cleaning
+    mask_nan = ~np.isnan(time_even)
+    d18O_even = d18O_even[mask_nan]
+    dD_even = dD_even[mask_nan]
+    time_even = time_even[mask_nan]
+    rho_even = rho_even[mask_nan]
+    depth_even = depth_even[mask_nan]
+
+    # =======================================================================================
+    # STEP 6 thining
+    # =======================================================================================
+
+    try:
+
+        if thinning_profil == None:
+            #Thinning is calculated  from the top to the bottom through a basic model
+
+            thinning = physics.thinning_basic(depth_even)
+            thinning[0] = 1. #
+
+            borehole_temperature = temp_mean
+            borehole_temperature = np.ones(np.shape(thinning), dtype=float) * (temp_mean)
+            # ice_mask = rho_even >= 916
+            # thining = np.ones(np.shape(ice_mask), dtype=float)
+            #
+            # if np.sum(ice_mask) > 0:
+            #
+            #     thickness_ice = np.diff(depth_even[ice_mask])
+            #     thickness_ice = np.concatenate([[0], thickness_ice])
+            #     depth_ice = np.cumsum(thickness_ice)
+            #
+            #     H = np.max(depth_ice)
+            #     tA = depth_ice
+            #     thining[ice_mask] = H*(1-np.exp(-tA/H))/depth_ice
+            #     thining[np.isnan(thining)] = 1. #gerer la singulatiré / continuité
+            #
+            #     thickness_full = np.diff(depth_even)
+            #     thickness_full = np.concatenate([[0], thickness_full])
+            #     thickness_full = thickness_full*thining
+            #     depth_even = np.cumsum(thickness_full)
+
+    except:
+        thinning = scipy.interpolate.interp1d(thinning_profil.depth, thinning_profil.thinning,
+                                                 kind='linear', bounds_error=False,
+                                                 fill_value="nan")(depth_even)
+        borehole_temperature = scipy.interpolate.interp1d(thinning_profil.depth, thinning_profil.temperature,
+                                              kind='linear', bounds_error=False,
+                                              fill_value="nan")(depth_even) + 273.15
+
+    #Apply the thinning to data series.
+
+    thickness_full = np.diff(depth_even)
+    thickness_full = np.concatenate([[0], thickness_full]) #final resolution
+    thickness_full = thickness_full / thinning #final resolution unthinned
+    depth_unthinned = np.cumsum(thickness_full) #depth of icecore unthinned
+    thinning_to_apply = np.interp(depth_even, depth_unthinned, thinning) # thinning to apply to
+
+    thickness_full = np.diff(depth_even)
+    thickness_full = np.concatenate([[0], thickness_full])  # final resolution
+    thickness_full = thickness_full * thinning_to_apply
+    depth_thinned = np.cumsum(thickness_full)
+    # now we are in 1mm resolution in SNOW
+
+    depth_even = np.concatenate([[0], depth_even])
+
+    d18O_even = scipy.stats.binned_statistic(depth_thinned, d18O_even, bins=depth_even)[0]
+    dD_even = scipy.stats.binned_statistic(depth_thinned, dD_even, bins=depth_even)[0]
+    time_even = scipy.stats.binned_statistic(depth_thinned, time_even, bins=depth_even)[0]
+    rho_even = scipy.stats.binned_statistic(depth_thinned, rho_even, bins=depth_even)[0]
+
+    depth_even = depth_even[
+        :-1]
+
+    # cleaning
+    mask_nan = ~np.isnan(time_even)
+    d18O_even = d18O_even[mask_nan]
+    dD_even = dD_even[mask_nan]
+    time_even = time_even[mask_nan]
+    rho_even = rho_even[mask_nan]
+    depth_even = depth_even[mask_nan]
+    thinning = thinning[mask_nan]
+    borehole_temperature = borehole_temperature[mask_nan]
  # =======================================================================================
     # STEP 5 diffusion
     # =======================================================================================
 
+    #firn diffusion:
     sp = np.mean(sp)
-    sigma18, sigmaD = physics.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+    sigma18_firn, sigmaD = physics.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+
+    #icediffusion
+    dt = np.abs(np.diff(time_even))
+    dt = np.concatenate([[0], dt])
+    sigma18_ice = physics.Diffusionlength_ice(depth_even, thinning, borehole_temperature, dt)
+
+    #total diffusion
+    sigma18 = np.sqrt( (sigma18_firn * thinning)**2 + (sigma18_ice)**2)
 
     del sp
     del temp_mean
@@ -240,6 +347,16 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     sigmaD_nan[:] = np.nan
     sigmaD_nan[:len(sigmaD)] = sigmaD
     sigmaD = sigmaD_nan
+
+    # sigma18_firn_nan = np.empty(depth_even.shape)
+    # sigma18_firn_nan[:] = np.nan
+    # sigma18_firn_nan[:len(sigma18_firn)] = sigma18_firn
+    # sigma18_firn = sigma18_firn_nan
+    #
+    # sigma18_ice_nan = np.empty(depth_even.shape)
+    # sigma18_ice_nan[:] = np.nan
+    # sigma18_ice_nan[:len(sigma18_ice)] = sigma18_ice
+    # sigma18_ice = sigma18_ice_nan
 
     # ===================================================================================================================================
 

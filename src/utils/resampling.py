@@ -111,6 +111,7 @@ def resample(parameter, axis, weight, newaxis):
         parameter_res = sum_yz / sum_z
 
     return parameter_res[:]
+
 @guvectorize("(float64[:], float64[:], float64[:], float64[:], float64[:])",
              "(n), (n), (n), (m) -> (m)")
              # nopython=True, target='parallel')

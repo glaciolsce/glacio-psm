@@ -1,11 +1,20 @@
 import numpy as np
 import src.init_snowpack as snow_pack
 
+
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
 
     # Constants
     krhoW = 997  # Density of water [kg/m^3]
+
+    #in case density profil is cste => false small densification
+    if np.mean(np.diff(rho)) == 0.0:
+        rho = np.linspace(
+            rho[0],
+            rho[0] + (krhoW - rho[0]) * depth[-1] / 100,
+            len(depth)
+        )
 
     # dz = np.concatenate((np.diff(depth), np.mean(np.diff(depth))))  # Depth increments in (m), extended with the mean depth increment
     dz = np.concatenate([np.diff(depth, axis=0), [np.mean(np.diff(depth, axis=0), axis=0)]])
@@ -36,6 +45,35 @@ def Diffusionlength_1D(depth, rho, temp, sp, accu):
     sigmaD = np.sqrt(rho ** (-2) * varD)
 
     return sigma18, sigmaD
+
+def Diffusionlength_ice(depth, thinning, T, dt):
+    # T in (K)
+
+    mask_firn = thinning == 1.
+
+    sigma18 = np.zeros_like(depth, dtype=float)
+    D0 = 9.13 #cm2.sec-1
+    D0 = np.ones(np.shape(depth), dtype=float) * D0
+    if np.sum(mask_firn) > 0:
+        D0[mask_firn] = 0
+    Q = 59.820e3 # J.mol−1
+    R = 8.314 # J.mol-1.K-1
+
+    D = D0*np.exp(-Q/(R*T))
+
+    for i in range(len(thinning)):
+        # Calcul de la somme pondérée par dt
+        sum_term = np.nansum(2 * D[:i + 1] * thinning[:i + 1] ** (-2) * dt[:i + 1])
+        # Calcul de sigma18[i]
+        sigma18[i] = np.sqrt(thinning[i] ** 2 * sum_term)
+
+    return sigma18
+
+def thinning_basic(depth_even):
+    H = np.max(depth_even)
+    tA = depth_even
+    thining = H * (1 - np.exp(-tA / H)) / depth_even
+    return thining
 
 def DensityHL_1D(depth, rho, temp, accu):
 
@@ -120,12 +158,12 @@ def Diffuse_record_1D(dX, sigma, reso):
         end_index = non_nan_indices[-1]
 
         # Extraire la partie continue du vecteur
-        dX = dX[start_index:end_index + 1]
-        sigma = sigma[start_index:end_index + 1]
+        dX = dX[start_index:end_index]
+        sigma = sigma[start_index:end_index]
 
         # dX = np.concatenate((dX, np.tile(np.nanmean(dX), (10 * np.floor(np.nanmax(sigma)), 1))[:, 0])) # Version upto 22/04/24
         # dX = np.array([dX.T, np.tile(np.nanmean(dX), (10 * int(np.floor(np.max(sigma))), 1))]).T #new from Chat GPT
-        dX = np.concatenate((dX, np.squeeze(np.tile(np.nanmean(dX), (10 * int(np.floor(np.max(sigma))), 1)))), 0)
+        dX = np.concatenate((dX, np.squeeze(np.tile(np.nanmean(dX), (10 * int(np.floor(np.nanmax(sigma))), 1)))), 0)
 
         for i in range(sigma.shape[0]):
             # if ~np.isnan(sigma[i]) and ~np.isnan(dX[i]):
@@ -341,3 +379,6 @@ def stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, dept
     d18O_interp = d18O_interp - np.nanmean(d18O_interp) + m_d18O
 
     return d18O_interp
+
+
+
