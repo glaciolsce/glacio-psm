@@ -97,6 +97,11 @@ sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
 prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
 temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
+evap_DC = pd.read_csv(path +'lmdz_DC2.csv')
+evap_DC["time_counter"] = pd.to_datetime(evap_DC["time_counter"])
+evap_DC = evap_DC.set_index("time_counter")
+evap_DC = evap_DC['evap']
+
 #===========================================
 # selecting grid point:
 LON = [123.3 ]
@@ -131,6 +136,9 @@ prec = prec.values
 precipd18O = precipd18O.values
 precipdD = precipdD.values
 sp = sp.values
+
+evap_DC = evap_DC.values
+
 rho = [300] #ou un polynome
 
 # rho = rho*np.ones(len(time))
@@ -205,7 +213,10 @@ noise_scale = 0
 # #VFC
 # #===============================================================================
 
-#Temperature at cte precip
+
+# #============================================================================
+# #Temperature at cte precip
+# #============================================================================
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
 #thinning = 1 => pas de thinning
@@ -232,7 +243,8 @@ NW_range = [2]
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
     ax = ax_fig[0]
 
     nan_mask = ~np.isnan(y)
@@ -263,7 +275,10 @@ for i in NW_range:
     plt.tight_layout()
     plt.legend()
 
-#precip interm.
+# #============================================================================
+# #precip interm.
+# #============================================================================
+#
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, d18_from_temp=True,
@@ -275,7 +290,8 @@ y = d18O_from_temp
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
     ax = ax_fig[0]
 
     nan_mask = ~np.isnan(y)
@@ -308,8 +324,9 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-
-#stratigraphic noise
+# #============================================================================
+# #stratigraphic noise
+# #============================================================================
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
@@ -321,7 +338,8 @@ y = d18O_from_temp
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
     ax = ax_fig[0]
 
     nan_mask = ~np.isnan(y)
@@ -354,8 +372,9 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-
-#densification:
+# #============================================================================
+# #densification:
+# #============================================================================
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
@@ -367,7 +386,8 @@ y = d18O_from_temp
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
     ax = ax_fig[0]
 
     nan_mask = ~np.isnan(y)
@@ -400,8 +420,9 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-
-#firn diffusion:
+# #============================================================================
+# #firn diffusion:
+# #============================================================================
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
@@ -413,7 +434,8 @@ y = d18O_from_temp_diff
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
     ax = ax_fig[0]
 
     nan_mask = ~np.isnan(y)
@@ -446,9 +468,10 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-
+#============================================================================
 # ice thinning and diffusion:
-
+#============================================================================
+'''
 thinning_file = pd.read_excel('C:/Users/cleroy/Documents/Thinning_temp_EDC.xlsx')
 
 start = pd.to_datetime(time_LMDZ[0]).year
@@ -465,7 +488,7 @@ precipdD = np.tile(precipdD, factor)
 time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
 
 res = 1e-2 #snow resolution for calculation of the VFC (m)
-depth_comput = np.arange(0, 10000, res) #computation grid for VFC (mètre)
+depth_comput = np.arange(0, 5000, res) #computation grid for VFC (mètre)
 
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
@@ -477,7 +500,10 @@ y = d18O_from_temp_diff
 
 for i in NW_range:
 
-    fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+    fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
+
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
 
     ax = ax_fig[0]
 
@@ -488,7 +514,7 @@ for i in NW_range:
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_xlim([1000, 1003])
+    ax.set_xlim([625, 628])
     ax.set_ylim([-75, -35])
     ax.legend()
     ax.spines['top'].set_visible(False)
@@ -512,6 +538,7 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
+'''
 
 plt.show()
 

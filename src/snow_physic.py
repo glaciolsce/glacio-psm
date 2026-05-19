@@ -1,6 +1,6 @@
 import numpy as np
 import src.init_snowpack as snow_pack
-
+import scipy
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
@@ -52,22 +52,37 @@ def Diffusionlength_ice(depth, thinning, T, dt):
     mask_firn = thinning == 1.
 
     sigma18 = np.zeros_like(depth, dtype=float)
-    D0 = 9.13 #cm2.sec-1
-    D0 = np.ones(np.shape(depth), dtype=float) * D0
+    D0_18 = 9.13 #cm2.sec-1
+    D0_18 = np.ones(np.shape(depth), dtype=float) * D0_18
     if np.sum(mask_firn) > 0:
-        D0[mask_firn] = 0
-    Q = 59.820e3 # J.mol−1
+        D0_18[mask_firn] = 0
+    Q_18 = 59.820e3 # J.mol−1
     R = 8.314 # J.mol-1.K-1
 
-    D = D0*np.exp(-Q/(R*T))
+    D_18 = D0_18*np.exp(-Q_18/(R*T))
+
+    sigmaD = np.zeros_like(depth, dtype=float)
+    D0_D = 9.13 #cm2.sec-1
+    D0_D = np.ones(np.shape(depth), dtype=float) * D0_D
+    if np.sum(mask_firn) > 0:
+        D0_D[mask_firn] = 0
+    Q_D = 59.820e3 # J.mol−1
+    R = 8.314 # J.mol-1.K-1
+
+    D_D = D0_18*np.exp(-Q_D/(R*T))
 
     for i in range(len(thinning)):
         # Calcul de la somme pondérée par dt
-        sum_term = np.nansum(2 * D[:i + 1] * thinning[:i + 1] ** (-2) * dt[:i + 1])
+        sum_term = np.nansum(2 * D_18[:i + 1] * thinning[:i + 1] ** (-2) * dt[:i + 1])
         # Calcul de sigma18[i]
         sigma18[i] = np.sqrt(thinning[i] ** 2 * sum_term)
 
-    return sigma18
+        # Calcul de la somme pondérée par dt
+        sum_term = np.nansum(2 * D_D[:i + 1] * thinning[:i + 1] ** (-2) * dt[:i + 1])
+        # Calcul de sigma18[i]
+        sigmaD[i] = np.sqrt(thinning[i] ** 2 * sum_term)
+
+    return sigma18, sigmaD
 
 def thinning_basic(depth_even):
     H = np.max(depth_even)
@@ -215,8 +230,6 @@ def Diffusivity(rho, temp, sp):
     # Calculate tortuosity
     invtau = np.full(rho.shape, np.nan)
 
-    # TODO CAa : replace by array function
-
     index = rho <= kRhoIce / np.sqrt(b)
     invtau[index] = 1 - (b * (rho[index] / kRhoIce) ** 2)
 
@@ -231,6 +244,31 @@ def Diffusivity(rho, temp, sp):
     DD = (kM * psat * invtau * DaD * (1 / rho - 1 / kRhoIce)) / (kR * temp * alphaD) * 1e4
 
     return D18, DD
+
+def kdiff(model,iso,n):
+    if iso =='18O':
+        return 1-(Diff_ratio_air(model,iso))**n
+    if iso =='D':
+        return 1-(Diff_ratio_air(model,iso))**n
+
+def Diff_ratio_air(model, iso):
+    # returns Di/D for some isotopic species
+
+    if model == 'Merlivat':  # From Merlivat 1978
+        if iso == '18O':
+            diff_ratio = 0.9755
+        if iso == 'D':
+            diff_ratio = 0.9723
+
+    if model == 'Cappa':  # as used in Cappa 2003
+
+        if iso == '18O':
+            diff_ratio = 0.969
+        if iso == 'D':
+            diff_ratio = 0.984
+
+    return diff_ratio
+
 def GoffGratch(TA, type):
     # Calcul de Pression de vapeur saturante (Pa) par rapport au solide,
     # d'après la relation de Goff and Gratch.
@@ -253,6 +291,7 @@ def GoffGratch(TA, type):
     Psat = 10 ** logPsat * 100
 
     return Psat
+
 def Frac_eq(type, iso, T):
     if type == 'Maj':
         if iso == '18':
@@ -329,27 +368,6 @@ def Density_from_rho_poly(depthwe, rho_poly):
 
     return depth_snow, rhod
 
-
-
-# Depthsnow_rho(depthwe,rho_pol):
-#
-#      # rho_pol polynomial of density in __snow depth__
-#      # input water equivalent depth
-#
-#      rhosurf = rho_pol(0)
-#
-#      dz = np.diff(depthwe)[0]*1000/rhosurf # dz neige non compacté
-#
-#      #1 determine the we->snow function
-#      depth_sunc = depthwe*1000/rhosurf # depth snow uncompacted
-#      rho = 1/2*(rho_pol(depth_sunc[:-1])+rho_pol(depth_sunc[1:]))
-#
-#      depthwe_os = np.concatenate([[0],np.cumsum(dz*rho/997)]) # depthwe
-#
-#      depth_snow = np.interp(depthwe, depthwe_os,depth_sunc)
-#
-#      return depth_snow, rho_pol(depth_snow)
-
 def stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, depthwe):
     # Calcul de l'écart-type et de la moyenne en ignorant les NaN
     sig_d18O = np.nanstd(d18O_interp)
@@ -381,4 +399,353 @@ def stratigraphic_noise(d18O_interp, noise_scale, noise_level, rho_surface, dept
     return d18O_interp
 
 
+##########################################################################
 
+# NEW ROUTINES ADRIEN
+# NOUVELLES FONCTIONS
+### METAMORPHISME
+
+def Dv(T, P=2 / 3):
+    # eq 19 in Johnsen 2000
+    # in cm2 s−1 , where T is absolute temperature, P the ambient pressure (atm)
+    # in m2 s-1 -> 10**(-4) factor
+
+    P0 = 1
+    T0 = 273.15
+
+    return 0.211 * (T / T0) ** (1.94) * (P0 / P) * 1e-4
+
+
+def Deff(T, rho):
+    rhoice = 917
+
+    Deff = Dv(T) * (3 / 2 * (1 - rho / rhoice) - 1 / 2)
+
+    # Deff = Deff
+
+    return Deff
+
+
+def Cv(T):
+    Cv0 = 2.173 * 1e-3
+    Rv = 462
+    Lsub = 2.6 * 1e9
+    rhoice = 917
+    T0 = 273.16
+
+    return Cv0 * np.exp(Lsub / Rv / rhoice * (1 / T0 - 1 / T))
+
+
+# pack everything in functions
+def initialize_vapor(tprofile, R18Osnow, RDsnow, alphamodel='Maj'):
+    # get vapor concentration of and isotope concentrations
+    # based on the temperature and isotopic profile of the firn matrix
+
+    alphaeq18O = physics.Frac_eq(alphamodel, '18', tprofile - 273.15)  # time vector, forward in time
+    alphaeqD = physics.Frac_eq(alphamodel, 'D', tprofile - 273.15)  # time vector, forward in time
+
+    R18Ovap = R18Osnow / alphaeq18O
+    RDvap = RDsnow / alphaeqD
+
+    cv = Cv(tprofile)  # vapor concentration in cell
+
+    cv18O = R18Ovap * cv
+    cvD = RDvap * cv
+
+    return cv, cv18O, cvD
+
+
+def get_flux(cv, Deff, dz, dt=3600):
+    # applying Fick's law to resolve concentration changes based on temperature gradients
+
+    fluxes_inst = -Deff * np.diff(cv) / dz  # flux in unit of per seconds
+
+    fluxes = fluxes_inst * dt  # total flux over timestep
+
+    deltacv = np.full(len(cv), 0.)
+
+    deltacv[0] = -fluxes[0] / dz  # only loses material from the right
+    # deltacv[:1] = -fluxes[:1]/dz # -> this one works with empty arrays# only loses material from the right
+
+    deltacv[1:-1] = - np.diff(fluxes) / dz
+
+    deltacv[-1:] = fluxes[-1:] / dz  # only gains material from the left
+    # deltacv[-2:] = fluxes[-2:]/dz # -> this one works with empty arrays
+
+    return deltacv
+
+
+def getRvapexcess(Rice, deltacv, deltacvi, alphaeq=1., vapscheme='default'):
+    if vapscheme == 'default':
+
+        # in this version, we calculate the vapor flux simply based on the vapor concentration
+        # this is the most "physical version" but by default it will not be linked with any "global" fractionation
+        # (the total mass of molecules and isotopes is always conserved)
+
+        Rvap = (deltacvi / deltacv)
+
+    elif vapscheme == 'touzeau':
+
+        # I think this is what Touzeau2017 does when she says:
+        # condensation: (deltacv>0) "" Here the condensation of excess vapor occurs without additional fractionation ""
+        # sublimation: (deltacv<0) "" Ice from the grain surface sub-compartment is sublimated without fractionation
+        # to reach the expected vapor concentration at saturation. Note that the absence of fractionation at sublimation
+        # is a frequent hypothesis because water molecules move very slowly in ice lattice.""
+
+        # the direct consequence of this is that Rice is fixed for loci with sublimation (at the surface in summer)
+        # so there is NO ENRICHMENT associate with sublimation
+        Rvap = np.full(Rice.shape, np.nan)
+
+        Rvap[deltacv < 0] = (Rice)[deltacv < 0]  # case of sublimation from the cell
+
+        Rvap[deltacv > 0] = (deltacvi / deltacv)[deltacv > 0]
+
+    elif vapscheme == 'walpha':
+
+        # use the isotopic fractionation factors at equilibrium to fractionate the outgoing
+        # and incoming isotopic fluxes but this then poses questions of conservation of the isotopes
+
+        Rvap = np.full(Rice.shape, np.nan)
+
+        Rvap[deltacv < 0] = (Rice / alphaeq)[deltacv < 0]  # case of sublimation from the cell
+
+        Rvap[deltacv > 0] = (deltacvi / deltacv * alphaeq)[deltacv > 0]
+
+    return Rvap
+
+
+def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='default', ndiff=1., alphamodel='Maj'):
+    # compute all the change of mass in the vapor
+
+    # here alphamodel is very important: it determines the isotopic ratio of the interstitial vapor
+    # which dictates the isotopic flux
+    cv, cv18O, cvD = initialize_vapor(tprofile, R18Osnow, RDsnow, alphamodel)
+
+    k18 = kdiff('Cappa', '18O', ndiff)
+    kD = kdiff('Cappa', 'D', ndiff)
+
+    alphaeq18O = Frac_eq(alphamodel, '18', tprofile - 273.15)
+    alphaeqD = Frac_eq(alphamodel, 'D', tprofile - 273.15)
+
+    tprofilemid = (tprofile[1:] + tprofile[:-1]) / 2
+    rhomid = (rho[1:] + rho[:-1]) / 2
+
+    deff = Deff(tprofilemid, rhomid)
+
+    deltacv = get_flux(cv, deff, dz, dt)
+    deltacv18O = get_flux(cv18O, (1. - k18) * deff, dz, dt)
+    deltacvD = get_flux(cvD, (1. - kD) * deff, dz, dt)
+
+    # now update the ice matrix
+
+    rhoice = 917
+    vfrac = (1. - rho / rhoice)
+
+    mvapexcess = vfrac * dz * deltacv  # excess vapor mass
+
+    # compute isotopic composition of excess, which depends
+    # if it is sublimating, isotopic composition of the ice (with or without alphaeq)
+    # if it is condensating, isotopic ratio of the incoming vapor, cvi/cv
+
+    # R18Ovapexcess = getRvapexcess(R18Osnow,deltacv,deltacv18O) # (without fractionation at equilibrium, defaults to 1.)
+    # RDvapexcess = getRvapexcess(RDsnow,deltacv,deltacvD)
+
+    # note here alphaeq is not used unless the vapor scheme is "walpha" which is just a test for now
+    R18Ovapexcess = getRvapexcess(R18Osnow, deltacv, deltacv18O, alphaeq18O, vapscheme)
+    RDvapexcess = getRvapexcess(RDsnow, deltacv, deltacvD, alphaeqD, vapscheme)
+
+    return mvapexcess, R18Ovapexcess, RDvapexcess
+
+
+def meta_step(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='default', ndiff=1., alphamodel='Maj'):
+    mvapexcess, R18Ovapexcess, RDvapexcess = get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt, vapscheme, ndiff,
+                                                           alphamodel)
+
+    Msnow0 = rho * dz
+    # mvapini = cv1*dz*(1-rho1/rhoice) # in units of kg/m2
+    # Msnow = Msnow0 - mvapini
+
+    Msnowfinal = Msnow0 + mvapexcess
+
+    R18Osnowfinal = (R18Osnow * Msnow0 + mvapexcess * R18Ovapexcess) / Msnowfinal
+
+    RDsnowfinal = (RDsnow * Msnow0 + mvapexcess * RDvapexcess) / Msnowfinal
+
+    rhofinal = Msnowfinal / dz
+
+    return rhofinal, R18Osnowfinal, RDsnowfinal, mvapexcess
+
+
+##################
+# SUBLIMATION NOUVELLE VERSION PLUS COMPACTE# sublimation
+
+def get_vapor_flux_Riso(R18Osnow, RDsnow, tatm, R18Ovap, RDvap, h=0.8, ndiff=0.4, alphamodel='Maj'):
+    k18O = kdiff('Cappa', '18O', ndiff)
+    kD = kdiff('Cappa', 'D', ndiff)
+
+    alphaeq18O = Frac_eq(alphamodel, '18', tatm - 273.15)
+    alphaeqD = Frac_eq(alphamodel, 'D', tatm - 273.15)
+
+    if R18Ovap is None:
+        # closure assumption formula
+        R18Osf = 1 / alphaeq18O * (1 - k18O) / (1 - h * k18O) * R18Osnow
+        RDsf = 1 / alphaeqD * (1 - kD) / (1 - h * kD) * RDsnow
+
+    else:  # and assume RD is also not None
+        # closure assumption formula
+        R18Osf = (1 - k18O) / (1 - h) * (1 / alphaeq18O * R18Osnow - h * R18Ovap)
+        RDsf = (1 - kD) / (1 - h) * (1 / alphaeqD * RDsnow - h * RDvap)
+
+    # return isotopic composition of sublimation flux
+    return R18Osf, RDsf
+
+
+# we should repack the sublimation step as we did for the metamorphism:
+# deltaD and delta18O together and also update mass inside the step
+# + work in density
+
+def sublimation_step(rho, R18Osnow, RDsnow, tatm, TE, dz, R18Ovap=None, RDvap=None, ndiff=0.4, alphamodel='Maj',
+                         h=0.8):
+    # TE = evap * dt which is why this loop doesn't take dt as input
+
+    # spec = 18O or D
+    # R = isotopes vs depth at step i
+    # TE = evaporation profile at step i (sum(TE) = te[i] total evaporation at step i in the model)
+    # M = mass vs depth at stempep i
+    # alphaeq = equilibrium fractionation coefficient at surface
+    # k = diffusion ratio coefficient
+
+    if np.max(TE / dz > rho) > 0:
+        print('warning, evaporation exceeded snow layer content')
+
+    Msnow0 = rho * dz
+
+    R18Osf, RDsf = get_vapor_flux_Riso(R18Osnow, RDsnow, tatm, R18Ovap, RDvap, h, ndiff, alphamodel)
+
+    Msnowfinal = Msnow0 - TE
+
+    R18Osnowfinal = (Msnow0 * R18Osnow - TE * R18Osf) / Msnowfinal
+
+    RDsnowfinal = (Msnow0 * RDsnow - TE * RDsf) / Msnowfinal
+
+    rhofinal = Msnowfinal / dz
+
+    return rhofinal, R18Osnowfinal, RDsnowfinal
+
+def sublimation_profile(deptharray, subl_depth_m, sublprofile='triangle'):
+    # create a 1D array that has just the sublimation values at time Ti
+
+    if sublprofile == 'triangle':
+        weight = np.maximum(subl_depth_m - deptharray, 0)
+        weight /= np.sum(weight)
+    elif sublprofile == 'square':
+        weight = (deptharray < subl_depth_m)
+        weight /= np.sum(weight)
+    elif sublprofile == 'exponential':
+        weight = np.exp(-deptharray / subl_depth_m)
+        weight /= np.sum(weight)
+
+    return weight
+
+
+def Diffuse_record_1D_noloop(dX, sigma, reso, N=5):
+    assert dX.dtype == sigma.dtype
+
+    sigma = sigma/reso # meter to unitless
+
+    dtype = dX.dtype
+
+    n = len(dX)
+
+    imax = int(N * max(sigma))
+
+    relran = np.arange(-imax, imax + 1, dtype=dtype)
+
+    sigma = np.where(sigma == 0, np.nan, sigma)  # ignore lines with sigma = 0 to avoid 1/0 error.
+
+    ker = np.exp(- 1 / (2.0 * sigma[:, np.newaxis] ** 2) * (relran[np.newaxis, :] ** 2))
+
+    z = np.zeros(imax, dtype=dtype)
+    m = np.full(imax, np.nanmean(dX))
+    # dY = np.concatenate([z,dX,z]) # zeros is just a fill value, there values are ignored by the kernel
+    dY = np.concatenate([z, dX, m])  # add mean of right end -> approx. diffusion to below
+
+    # dXX = np.full((n,2*imax+1),0.)
+    # for i in range(n):
+    #    dXX[i] = dY[i:i+2*imax+1]
+    dXX = np.lib.stride_tricks.sliding_window_view(dY, 2 * imax + 1)
+
+    # manage edge effects in kernel
+    for i in range(0, imax):
+        ker[i, :imax - i] = 0  # equivalent of the ran>0 step, to avoid dividing by a kernel too big at the TOP
+        # ker[n-i-1,-imax+i:] = 0 #equivalent of the ran<n step, to avoid dividing by a kernel too big at the BOTTOM  # comment this if you are simulating diffusion from below
+
+    norm = np.sum(ker, axis=1)
+
+    dX_diff = np.sum(dXX * ker, axis=1) / norm
+
+    dX_diff = np.where(sigma == 0, dX, dX_diff)  # where sigma is zero, just restore the initial value
+
+    return dX_diff
+
+
+# analytic t profile
+def get_tanalytic(tsurf, dt, D):
+    # tsurf: time series of surface temperature
+    # dt: timestep in seconds
+    # D: diffusivity in m2/s
+    # this function is called once at the beginning for the VFC call
+
+    # computes the fourier transform of the temperature time series
+    # extracts the 4 coefficients of yearly, 6monthly 4monthly cycles and daily cycle
+
+    N = len(tsurf)
+
+    T = dt
+
+    xf = scipy.fft.fftfreq(N, T)
+
+    yf = scipy.fft.fft(tsurf)
+
+    # plt.loglog(xf[:N//2], 2.0/N * np.abs(yf[0:N//2]),alpha=.2)
+
+    # m = [0,  21,   42  , 63 ,7670]
+
+    # get indices of yearly, 6monthly 4monthly and daily cycles
+    if dt <= 6 * 3600:  # if timestep are 6-hourly (or lower):
+        counts = [0, 1, 2, 3, 365.25]
+    else:
+        # don't try to extract a daily cycle if the resolution is only daily...
+        counts = [0, 1, 2, 3]
+
+    m = [np.argmin(np.abs(xf * 24 * 365.25 * 3600 - count)) for count in counts]
+
+    aacst = np.abs(yf[0]) / N  # constant coefficient
+    ww = [2 * np.pi * xf[mi] for mi in m[1:]]  # frequencies
+    aa = [2 * np.real(yf[mi]) / N for mi in m[1:]]  # real part of fourier coeffs
+    aaim = [2 * np.imag(yf[mi]) / N for mi in m[1:]]  # imaginary part of fourier coeffs
+    dd = [np.sqrt(2 * D / wwi) for wwi in ww]  # skin temperature width
+
+    print(np.concatenate([['inf'], np.round(1 / xf[m][1:] / 24 / 3600, 2)]))
+    print(dd)
+
+    # define a function from these coefficients:
+    def Tanalytic(zz, ti, zmin=0):
+        tt = ti * dt
+        # zz and tt can both be either float, 1D or 2D arrays (meshgrids)
+        # tt should be given in multiples of dt, since index 0 of timeseries
+        # temperature profiles of the 4 harmonics
+        return (aacst + np.sum(np.array(
+            [np.exp(-zz / dd[i]) * (aa[i] * np.cos(ww[i] * tt - zz / dd[i]) - aaim[i] * np.sin(ww[i] * tt - zz * dd[i]))
+             for i in range(4)]), axis=0))
+
+    def Tanalytic_and_surface(zz, ti, zmin):
+        tt = ti * dt
+        # temperature profile
+        # linear interpolation with surface until zmin and then tanalytic
+        # suggested value is the depth of the daily cycle (around 8-9cm)
+        # in the future, an exponential penetration should be used instead of a lienar fit
+        return (zz < zmin) * ((zz / zmin) * (Tanalytic(zmin, ti) - tsurf[ti]) + tsurf[ti]) + (zz >= zmin) * Tanalytic(
+            zz, ti)
+
+    return Tanalytic, Tanalytic_and_surface

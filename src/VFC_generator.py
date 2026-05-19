@@ -5,10 +5,12 @@ import pandas as pd
 # from src.utils.utils import utils
 import src.snow_physic as physics
 import src.init_snowpack as snow_pack
+import src.isotopes as isotopes
 
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
                                    noise_level, noise_scale, depth_comput, d18_from_temp=False,
-                                   rho_profil = None, rho_surface = None, thinning_profil = None):
+                                   rho_profil = None, rho_surface = None, thinning_profil = None, mixing_scale_m = 0, evap=None, metamorphism = False):
+    #TODO: fichier parametrisation
     """
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
@@ -24,6 +26,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
     :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
     :param thining_profil: panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
+    :param mixing_scale_m: TODO
     :return: 1D arrays correspind to:
     depth_even
     time_even
@@ -62,6 +65,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+    dt = time[-1] - time[0]
 
     # Negative precipitation cannot be taken into account
     # set prec_snow_threshold (in m day-1 snow equivalent)
@@ -87,7 +91,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     if len(rho_surface) > 1:
         depth_raw = np.cumsum(np.flip(prec*(rho_surface/np.mean(rho_surface)))) / 997
     elif len(rho_surface) == 1:
-        depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to mmwe equivalent
+        depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to m of we equivalent
 
     # flip arrays to go from 'past to present' timeseries to 'surface to bottom' ice core
     time_raw = np.flip(time)
@@ -99,13 +103,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     rho_surface = np.mean(rho_surface)
     depthwe = depth_comput * rho_surface / 997
 
-    # if len(rho_surface) > 1:
-    #     rho_surface = np.mean(rho_surface)
-    #     depthwe = depth_comput * rho_surface / 997
-    #
-    # elif len(rho_surface) == 1:
-    #     rho_surface = rho_surface[0]
-    #     depthwe = depth_comput * rho_surface / 997
+    reswe = depthwe[1]
 
     # =======================================================================================
     # STEP 2 INTERPOLATION (mass conservation)
@@ -113,19 +111,24 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     mask_prec = ~np.isnan(d18O_raw)
 
-    d18O_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], d18O_raw[mask_prec],
-                                             kind='next', bounds_error=False,
-                                             fill_value="nan")(depthwe)
-    dD_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec],
-                                           kind='next', bounds_error=False,
-                                           fill_value="nan")(depthwe)
-    # time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec],
-    #                                          kind='next', bounds_error=False,
-    #                                          fill_value="nan")(depthwe)
+    depthhires = np.arange(0, max(depthwe), reswe / 10)
 
-    time_interp = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec],
-                                             kind='linear', bounds_error=False,
-                                             fill_value="extrapolate")(depthwe)
+    # depthbins = np.concatenate([depth,np.array([np.infty])])
+    depthbins = depthwe
+
+    d18O_hires = scipy.interpolate.interp1d(depth_raw[mask_prec], d18O_raw[mask_prec], kind='next', bounds_error=False,
+                                            fill_value='extrapolate')(depthhires)
+    d18O_interp = scipy.stats.binned_statistic(depthhires, d18O_hires, bins=depthbins)[0]
+
+    dD_hires = scipy.interpolate.interp1d(depth_raw[mask_prec], dD_raw[mask_prec], kind='next', bounds_error=False,
+                                          fill_value='extrapolate')(depthhires)
+    dD_interp = scipy.stats.binned_statistic(depthhires, dD_hires, bins=depthbins)[0]
+
+    time_hires = scipy.interpolate.interp1d(depth_raw[mask_prec], time_raw[mask_prec], kind='next', bounds_error=False,
+                                            fill_value='extrapolate')(depthhires)
+    time_interp = scipy.stats.binned_statistic(depthhires, time_hires, bins=depthbins)[0]
+
+    depthwe = depthbins[:-1]
 
     # cleaning
     mask_nan = ~np.isnan(d18O_interp)
@@ -137,13 +140,137 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     # delete useless variables
     del d18O_raw
     del dD_raw
-    del depth_raw
     del mask_prec
     del prec
-    del temp
+
+    # =======================================================================================
+    # STEP 3.1 POST DEPOSITION: mixing layer
+    # =======================================================================================
+    # nouveaux param : longueur caractéristique
+
+    if mixing_scale_m > 0:
+        mixing_scale = int(mixing_scale_m / res)  # convert mixing scale to
+
+    #TODO : function in physics
+
+        def moving_average_nan(x, window):
+            kernel = np.ones(window)
+
+            sum_x = np.convolve(x, kernel, mode='same')
+            count = np.convolve(np.ones_like(x), kernel, mode='same')
+
+            return sum_x / count
+
+        d18O_interp = moving_average_nan(d18O_interp, mixing_scale)
+        dD_interp = moving_average_nan(dD_interp, mixing_scale)
+
+    # =======================================================================================
+    # STEP 3.2a POST DEPOSITION: sublimation
+    # =======================================================================================
+    # nouveaux param: evap | d18_vap (option)
+
+    # we go through the timeloop in isotopic ratios
+    R18O_interp = isotopes.delta_to_R(d18O_interp, '18O')
+    RD_interp = isotopes.delta_to_R(dD_interp, 'D')
+
+    # get position of depth of day i in the equidistant array
+    # notice the inversion here again because we are running forward in time and depth_raw was flipped
+    # (everything would be more natural in reversed "elevation" scale, maybe..
+    surfind = np.digitize(depth_raw[::-1], depthwe)
+
+    rho_interp = np.full(len(d18O_interp), np.mean(rho_surface))  # mass in a volume of 1m2 x reswe = 1m2x reswe * 997
+    rho_interp_0 = np.array(rho_interp)  # store initial profile
+
+    ##!!! the meat
+
+    minind = np.argmax(
+        surfind < len(depthwe))  # before this index, nothing as build up, we would manipulate empty arrays
+
+    #TODO: Calonne et al., 2014 thermal diffusivity of snow
+    D = 7.5 / 3600 / 24 / 365.25  # 7.5m2/year thermal diffusivity IN SNOW DEPTH EQUIVALENT in seconds
+    Tanalytic, Tanalytic_and_surface = physics.get_tanalytic(temp, dt, D) #dt  en sec.
+    phi0 = 0
+
+    meta_window = 2.  # start with 30 centimeters
+    meta_depth_array = np.arange(0, meta_window, res)
+    meta_depth_e = int(np.ceil(meta_window / res))
+
+    # sublimation depth
+
+    subl_depth = 4e-2  # 5 centimeters
+    subl_window = 5 * subl_depth
+
+    subl_depth_array = np.arange(0, subl_window, res)
+    weight = physics.sublimation_profile(subl_depth_array, subl_depth, sublprofile='exponential')
+    subl_depth_e = int(np.ceil(subl_window / res))
+
+    ## TIMELOOP
+    for i in range(minind, len(time)):
+        # for i in tqdm(range(minind,100000)):
+
+        surfindi = surfind[i]
+
+        ### !!! SUBLIMATION ZONE !!!
+
+        if ~(evap is None):
+            evap = np.zeros(len(d18O_interp))
+            sublsli = slice(surfindi, surfindi + subl_depth_e)
+
+            R18Oi = R18O_interp[sublsli]
+            RDi = RD_interp[sublsli]
+            rhoi = rho_interp[sublsli]
+
+            TEi = evap[i] * weight
+            TEi = TEi[:len(rhoi)]  # truncate TEi for the bottom part
+
+            rhoi, R18Oi, RDi = physics.sublimation_step(rhoi, R18Oi, RDi, temp[i], TEi, res, R18Ovap=None, RDvap=None,
+                                                    ndiff=0.4,
+                                                    alphamodel='Maj',
+                                                    h=0.8)
+
+            R18O_interp[sublsli] = R18Oi
+
+            RD_interp[sublsli] = RDi
+
+            rho_interp[sublsli] = rhoi
+
+        ### !!! METAMORPHISM ZONE !!!
+
+        if metamorphism == True:
+            metasli = slice(surfindi, surfindi + meta_depth_e)
+            R18Oi = R18O_interp[metasli]
+            RDi = RD_interp[metasli]
+            rhoi = rho_interp[metasli]
+
+            tprofilei = Tanalytic_and_surface(meta_depth_array, phi0 + i, 9e-2)
+            tprofilei = tprofilei[:len(rhoi)]
+
+            if len(R18Oi) > 0:
+                rhoi, R18Oi, RDi, mvapexcessi = physics.meta_step(rhoi,
+                                                           R18Oi,
+                                                           RDi,
+                                                           tprofilei,
+                                                           dz=res,
+                                                           dt=3600,
+                                                           vapscheme='default',
+                                                           ndiff=1.,
+                                                           alphamodel='Maj')
+
+            R18O_interp[metasli] = R18Oi
+
+            RD_interp[metasli] = RDi
+
+            rho_interp[metasli] = rhoi
+
+    # post timeloop
+    # revert back to delta values... if you prefer this
+    d18O_interp = isotopes.R_to_delta(R18O_interp, '18O')
+    dD_interp = isotopes.R_to_delta(RD_interp, 'D')
+
+    rho_anomaly = rho_interp / rho_interp_0  # l'anomalie de masse dont on a parlé, à combiner avec Herron-Langway, mais comment? :-)
 
     #=======================================================================================
-    # STEP 3 (POST DEPOSITION)
+    # STEP 3.4 POST DEPOSITION: stratigraphic noise
     # =======================================================================================
 
     if noise_level > 0:
@@ -153,9 +280,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     # STEP 4 densification (+"interpolation" to even snow depth)
     # =======================================================================================
 
-
     if rho_profil == None:
-
+    # RHO modélisé => ajouter modification dûes au metamorphism
         if rho_profil_model == 'HL':
 
             depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surface, temp_mean,
@@ -166,8 +292,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
             depth_snow, rhod = physics.Density_from_Snowpack(depthwe, temp_mean-273.15, snowpack_init, rho_surface)
 
-        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
-        # depth_even = depth_bins
+        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res) * rho_anomaly # now we are in 1mm resolution in SNOW
+        #TODO: A verifier l'impact de l'anomaie de densité intoduite.
 
         # we now regroup the array according to snow depth in an even grid
         # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
@@ -282,15 +408,23 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     #firn diffusion:
     sp = np.mean(sp)
-    sigma18_firn, sigmaD = physics.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+    sigma18_firn, sigmaD_firn = physics.Diffusionlength_1D(depth_even, rho_even, temp_mean, sp, accu)
+
+    ind_firn = ~np.isnan(sigma18_firn)
+    sigma18_firn_bottom = sigma18_firn[ind_firn][-1]
+    sigma18_firn[~ind_firn] = sigma18_firn_bottom #sigma_firn will then decrease because of the thinning
+
+    sigmaD_firn_bottom = sigmaD_firn[ind_firn][-1]
+    sigmaD_firn[~ind_firn] = sigmaD_firn_bottom #sigma_firn will then decrease because of the thinning
 
     #icediffusion
     dt = np.abs(np.diff(time_even))
     dt = np.concatenate([[0], dt])
-    sigma18_ice = physics.Diffusionlength_ice(depth_even, thinning, borehole_temperature, dt)
+    sigma18_ice, sigmaD_ice = physics.Diffusionlength_ice(depth_even, thinning, borehole_temperature, dt)
 
     #total diffusion
     sigma18 = np.sqrt( (sigma18_firn * thinning)**2 + (sigma18_ice)**2)
+    sigmaD = np.sqrt((sigmaD_firn * thinning) ** 2 + (sigmaD_ice) ** 2)
 
     del sp
     del temp_mean
@@ -300,8 +434,11 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
     # ===================================================================================================================================
 
-    d18O_diff = physics.Diffuse_record_1D(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
-    dD_diff = physics.Diffuse_record_1D(dD_even, sigmaD / 100, res)
+    # d18O_diff = physics.Diffuse_record_1D(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
+    # dD_diff = physics.Diffuse_record_1D(dD_even, sigmaD / 100, res)
+
+    d18O_diff = physics.Diffuse_record_1D_noloop(d18O_even, sigma18 / 100, res)  # sigma/100 because sigma is in centimeters
+    dD_diff = physics.Diffuse_record_1D_noloop(dD_even, sigmaD / 100, res)
 
     # ===================================================================================================================================
     # Fill output arrays:

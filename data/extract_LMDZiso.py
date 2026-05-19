@@ -29,7 +29,6 @@ def extract_and_save(model_path, path_outputs):
 
     # passage en kg.m2.day-1
 
-
     # sp : mean surface pressure (in hPa)
     sp_LMDZ = xr.open_mfdataset(model_path + 'psol_LMDZiso_UVT12h_*_histday_ANT.nc')['psol']
     sp_LMDZ = sp_LMDZ.rename({'time_counter': 'time'})
