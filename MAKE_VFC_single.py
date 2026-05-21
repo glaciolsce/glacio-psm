@@ -36,11 +36,11 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 #===============================================================
 # load data
 #===============================================================
-path = 'D:/data/LMDZ_iso_NEW/'
-outputs = './data/trash/'
+path = '../data/'
+outputs = '../'
 extract_LMDZiso.extract_and_save(path, outputs)
 
-path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
+#path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
