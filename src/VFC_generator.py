@@ -211,8 +211,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         surfindi = surfind[i]
 
         ### !!! SUBLIMATION ZONE !!!
-
-        if ~(evap is None):
+        if evap is not None:
             evap = np.zeros(len(d18O_interp))
             sublsli = slice(surfindi, surfindi + subl_depth_e)
 
@@ -292,7 +291,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
 
             depth_snow, rhod = physics.Density_from_Snowpack(depthwe, temp_mean-273.15, snowpack_init, rho_surface)
 
-        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res) * rho_anomaly # now we are in 1mm resolution in SNOW
+        depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)# * rho_anomaly # now we are in 1mm resolution in SNOW
         #TODO: A verifier l'impact de l'anomaie de densité intoduite.
 
         # we now regroup the array according to snow depth in an even grid
@@ -383,14 +382,14 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     depth_thinned = np.cumsum(thickness_full)
     # now we are in 1mm resolution in SNOW
 
-    depth_even = np.concatenate([[0], depth_even])
+    depth_bins = np.concatenate([depth_even,[np.infty]])
 
-    d18O_even = scipy.stats.binned_statistic(depth_thinned, d18O_even, bins=depth_even)[0]
-    dD_even = scipy.stats.binned_statistic(depth_thinned, dD_even, bins=depth_even)[0]
-    time_even = scipy.stats.binned_statistic(depth_thinned, time_even, bins=depth_even)[0]
-    rho_even = scipy.stats.binned_statistic(depth_thinned, rho_even, bins=depth_even)[0]
+    d18O_even = scipy.stats.binned_statistic(depth_thinned, d18O_even, bins=depth_bins)[0]
+    dD_even = scipy.stats.binned_statistic(depth_thinned, dD_even, bins=depth_bins)[0]
+    time_even = scipy.stats.binned_statistic(depth_thinned, time_even, bins=depth_bins)[0]
+    rho_even = scipy.stats.binned_statistic(depth_thinned, rho_even, bins=depth_bins)[0]
 
-    depth_even = depth_even[
+    depth_even = depth_bins[
         :-1]
 
     # cleaning
