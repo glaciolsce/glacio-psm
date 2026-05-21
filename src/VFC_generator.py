@@ -520,5 +520,4 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     
     # ===================================================================================================================================
     
-    depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD=depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, rho_even, sigma18, sigmaD
     return depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, rho_even, sigma18, sigmaD
