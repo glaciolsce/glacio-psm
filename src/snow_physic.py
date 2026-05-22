@@ -1,6 +1,7 @@
 import numpy as np
 import src.init_snowpack as snow_pack
 import scipy
+import src.isotopes
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
@@ -368,37 +369,6 @@ def Density_from_rho_poly(depthwe, rho_poly):
 
     return depth_snow, rhod
 
-def stratigraphic_noise_OLD(d18O_interp, noise_scale, noise_level, rho_surface, depthwe):
-    # see new version 21 may 2026 (adrien)
-    # Calcul de l'écart-type et de la moyenne en ignorant les NaN
-    sig_d18O = np.nanstd(d18O_interp)
-    m_d18O = np.nanmean(d18O_interp)
-
-    noise_scale_we = noise_scale * rho_surface / 997
-
-    # Génération du bruit blanc dépendant de noise_scale
-    wn18Oc = np.random.randn(int(np.ceil(len(d18O_interp) / noise_scale_we)))
-
-    wn18O = np.repeat(wn18Oc, int(noise_scale_we))
-
-    # Ajustement si la longueur est insuffisante
-    if len(wn18O) < len(depthwe):
-        wn18O = np.concatenate([
-            wn18O,
-            np.random.randn(len(depthwe) - len(wn18O))
-        ])
-
-    # Ajout du bruit à la série d18O
-    d18O_interp = np.sqrt(1 - noise_level) * d18O_interp + np.sqrt(noise_level) * sig_d18O * wn18O
-
-    # Normalisation pour garder le même écart-type
-    d18O_interp = d18O_interp / np.nanstd(d18O_interp) * sig_d18O
-
-    # Centrage pour retrouver la moyenne originale
-    d18O_interp = d18O_interp - np.nanmean(d18O_interp) + m_d18O
-
-    return d18O_interp
-
 def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
     # new version to work in uncompacted snow instead of water equivalent (21 may 2026 Adrien)
     # Calcul de l'écart-type et de la moyenne en ignorant les NaN
@@ -474,8 +444,8 @@ def initialize_vapor(tprofile, R18Osnow, RDsnow, alphamodel='Maj'):
     # get vapor concentration of and isotope concentrations
     # based on the temperature and isotopic profile of the firn matrix
 
-    alphaeq18O = physics.Frac_eq(alphamodel, '18', tprofile - 273.15)  # time vector, forward in time
-    alphaeqD = physics.Frac_eq(alphamodel, 'D', tprofile - 273.15)  # time vector, forward in time
+    alphaeq18O = isotopes.Frac_eq(alphamodel, '18', tprofile - 273.15)  # time vector, forward in time
+    alphaeqD = isotopes.Frac_eq(alphamodel, 'D', tprofile - 273.15)  # time vector, forward in time
 
     R18Ovap = R18Osnow / alphaeq18O
     RDvap = RDsnow / alphaeqD

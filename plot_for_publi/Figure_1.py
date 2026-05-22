@@ -471,7 +471,7 @@ for i in NW_range:
 #============================================================================
 # ice thinning and diffusion:
 #============================================================================
-'''
+
 thinning_file = pd.read_excel('C:/Users/cleroy/Documents/Thinning_temp_EDC.xlsx')
 
 start = pd.to_datetime(time_LMDZ[0]).year
@@ -538,7 +538,7 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-'''
+
 
 plt.show()
 

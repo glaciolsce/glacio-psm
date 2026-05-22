@@ -2,7 +2,7 @@ import numpy as np
 import scipy.interpolate
 import scipy.stats
 import pandas as pd
-# from src.utils.utils import utils
+import src.utils.utils as utils
 import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 import src.isotopes as isotopes
@@ -39,15 +39,19 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     sigma18
     sigmaD
     """
-    
+
+    # =======================================================================================
+    #STEP 0: preparation | initialisation
+    # =======================================================================================
+
     # rho_profil = None
     rho_profil_model = 'HL'
     dom = 'Ant'
-    
-    # =======================================================================================
-    #STEP 0: preparation
-    # =======================================================================================
-    
+
+    # verifier les unites
+    noise_scale = noise_scale / 100 # passage en m
+    mixing_scale_m = mixing_scale_m /100 # passage en m
+
     #domaine to use for surface snow or density profil calculation
     if dom == 'Ant':
         # param_snowtemperature = snow_pack.default_param_snowtemperature_antarctica()
@@ -170,8 +174,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     if mixing_scale_m > 0:
         mixing_scale = int(mixing_scale_m / res)  # convert mixing scale to
     
-        d18O_interp = moving_average_nan(d18O_interp, mixing_scale)
-        dD_interp = moving_average_nan(dD_interp, mixing_scale)
+        d18O_interp = utils.moving_average_nan(d18O_interp, mixing_scale)
+        dD_interp = utils.moving_average_nan(dD_interp, mixing_scale)
     
     # =======================================================================================
     # STEP 3.2a POST DEPOSITION: sublimation
@@ -239,7 +243,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
             rho_interp[sublsli] = rhoi
     
         ### !!! METAMORPHISM ZONE !!!
-    
+    #TODO: what input for metamorphism ? hourly data not realistic. daily amplitude of temperature cycle ?
         if metamorphism == True:
             metasli = slice(surfindi, surfindi + meta_depth_e)
             R18Oi = R18O_interp[metasli]
@@ -271,8 +275,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     d18O_interp = isotopes.R_to_delta(R18O_interp, '18O')
     dD_interp = isotopes.R_to_delta(RD_interp, 'D')
     rho_interp_check = np.array(rho_interp)
-    
-    
+
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise
     #stratigraphic noise is a surface process should be applied on uncompacted profile
@@ -284,15 +287,13 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         # -> shouldnt we also couple it (because we are mixing snow grains with d18O and dD moving together)
         # if we couple it-> no stratigraphic noise for d-excess (?)
         dD_interp = physics.stratigraphic_noise(dD_interp, noise_scale, noise_level, res)
-    
-    
+
     #rho_anomaly = rho_interp / rho_interp_0  # l'anomalie de masse dont on a parlé, à combiner avec Herron-Langway, mais comment? :-)
     # NOW WE WILL HOMOGENIZE THE INITIAL INPUT IN DENSITY
     # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
     # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
     # in future work, a densification model with varying surface conditions could be implemented :+1:
-    
-    
+
     depthwe = np.cumsum(np.full(len(rho_interp),res)*rho_interp)/997. # water equivalent depth in meters
     # np.full(len(rho_interp),res) is equal to diff(depht_interp) but with the right length
     # and this guy doesn't need to be in equidistant depth anymore

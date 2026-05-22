@@ -39,3 +39,11 @@ convert_to_decimalyear_vectorize = np.vectorize(datetime_to_decimal_year)
 
 def convert_to_decimalyear_vect(vector):
     return convert_to_decimalyear_vectorize(vector)
+
+def moving_average_nan(x, window):
+    kernel = np.ones(window)
+
+    sum_x = np.convolve(x, kernel, mode='same')
+    count = np.convolve(np.ones_like(x), kernel, mode='same')
+
+    return sum_x / count
