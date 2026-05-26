@@ -71,7 +71,14 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+
     
+    if evap is not None:
+        subl = np.sum(evap)/ ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+        accu = accu-subl
+
+    print('accu=',accu)
+
     dt = np.diff(time)[0]
     
     # Negative precipitation cannot be taken into account
@@ -82,10 +89,6 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     prec = np.where(mask_prec, prec, 0)
     
     temp_mean = np.nanmean(temp)
-    
-    temp = np.where(mask_prec, temp, np.nan)
-    d18O = np.where(mask_prec, precipd18O, np.nan)
-    dD = np.where(mask_prec, precipdD, np.nan)
     
     if d18_from_temp:
         d18O = np.where(mask_prec, temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
@@ -107,8 +110,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         
     # flip arrays to go from 'past to present' timeseries to 'surface to bottom' ice core
     time_raw = np.flip(time)
-    d18O_raw = np.flip(d18O)
-    dD_raw = np.flip(dD)
+    d18O_raw = np.flip(precipd18O)
+    dD_raw = np.flip(precipdD)
     #res is the final working resolution
     # while we are dealing with uncompacted snow, we should use the same resolution
     # (even though this will be finer than the final resolution especially for the bottom layers)
@@ -275,7 +278,6 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
     # revert back to delta values... if you prefer this
     d18O_interp = isotopes.R_to_delta(R18O_interp, '18O')
     dD_interp = isotopes.R_to_delta(RD_interp, 'D')
-    rho_interp_check = np.array(rho_interp)
 
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise
@@ -289,27 +291,27 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
         # if we couple it-> no stratigraphic noise for d-excess (?)
         dD_interp = physics.stratigraphic_noise(dD_interp, noise_scale, noise_level, res)
 
-    #rho_anomaly = rho_interp / rho_interp_0  # l'anomalie de masse dont on a parlé, à combiner avec Herron-Langway, mais comment? :-)
-    # NOW WE WILL HOMOGENIZE THE INITIAL INPUT IN DENSITY
-    # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
-    # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
-    # in future work, a densification model with varying surface conditions could be implemented :+1:
-
-    depthwe = np.cumsum(np.full(len(rho_interp),res)*rho_interp)/997. # water equivalent depth in meters
-    # np.full(len(rho_interp),res) is equal to diff(depht_interp) but with the right length
-    # and this guy doesn't need to be in equidistant depth anymore
-    # on the same index world as d18O_interp
-    
     # =======================================================================================
     # STEP 4 densification (+"interpolation" to even snow depth)
     # =======================================================================================
     
+    rho_surf_mean = np.nanmean(rho_interp)
+    
+    # NOW WE WILL HOMOGENIZE THE INITIAL INPUT IN DENSITY
+    # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
+    # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
+    # in future work, a densification model with varying surface conditions could be implemented :+1:
+    
+    depthwe = np.cumsum(np.full(len(rho_interp),res)*rho_interp)/997. # water equivalent depth in meters
+    # np.full(len(rho_interp),res) is equal to diff(depht_interp) but with the right length
+    # and this guy doesn't need to be in equidistant depth anymore
+    # on the same index world as d18O_interp
+
     if rho_profil == None:
     # RHO modélisé => ajouter modification dûes au metamorphism
         if rho_profil_model == 'HL':
             print('HL')
-    
-            depth_snow, rhod = physics.DensityHL_we(depthwe, np.nanmean(rho_surface), temp_mean,
+            depth_snow, rhod = physics.DensityHL_we(depthwe, rho_surf_mean, temp_mean,
                                                     accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
         elif rho_profil_model == 'Snowpack':
     
