@@ -7,6 +7,7 @@ import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 import src.isotopes as isotopes
 
+#TODO: default value pour sp et depth_comput
 def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD, sp,
                                        noise_level, noise_scale, depth_comput, d18_from_temp=False,
                              rho_profil = None, rho_surface = None, thinning_profil = None, mixing_scale_m = 0, evap=None, metamorphism = False):
