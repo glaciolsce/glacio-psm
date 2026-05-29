@@ -1,0 +1,256 @@
+import xarray as xr
+import numpy as np
+from src import VFC_generator
+import scipy.stats
+import nitime
+import matplotlib.pyplot as plt
+import pandas as pd
+
+def logsmooth_python(psd, f, dflog=0.005):
+    psd_smooth = np.zeros_like(psd)
+
+    for i in range(len(f)):
+        sigma = f[i] * (np.exp(dflog) - np.exp(-dflog))
+
+        # éviter division par zéro
+        if sigma == 0:
+            psd_smooth[i] = psd[i]
+            continue
+
+        w = np.exp(-(f - f[i])**2 / (2 * sigma**2))
+
+        w /= np.sum(w)
+        psd_smooth[i] = np.sum(psd * w)
+
+    return psd_smooth
+def resample(parameter, axis, weight, newaxis):
+
+    if newaxis[0] > newaxis[-1]:
+
+        newaxis = np.concatenate([newaxis, [0]])
+
+        newaxis = np.flip(newaxis)
+        axis = np.flip(axis)
+        parameter = np.flip(parameter)
+        weight = np.flip(weight)
+
+        ind = np.argwhere(~np.isnan(parameter))
+
+        sum_yz, _ = np.histogram(axis[ind], bins=newaxis, weights=parameter[ind] * weight[ind])
+        sum_z, _ = np.histogram(axis[ind], bins=newaxis, weights=weight[ind])
+
+        # sum_yz, _ = np.histogram(axis, bins=newaxis, weights=parameter * weight)
+        # sum_z, _ = np.histogram(axis, bins=newaxis, weights=weight)
+
+        parameter_res = sum_yz / sum_z
+
+        parameter_res = np.flip(parameter_res)
+
+    else:
+        if newaxis[0] > 0:
+            newaxis = np.concatenate([[0], newaxis])
+        else:
+            diff = np.mean(np.diff(newaxis))
+            newaxis = np.concatenate([newaxis, [newaxis[-1] + diff]])
+
+        ind = np.argwhere(~np.isnan(parameter))
+
+        sum_yz, _ = np.histogram(axis[ind], bins=newaxis, weights=parameter[ind] * weight[ind])
+        sum_z, _ = np.histogram(axis[ind], bins=newaxis, weights=weight[ind])
+
+        # sum_yz, _ = np.histogram(axis, bins=newaxis, weights=parameter * weight)
+        # sum_z, _ = np.histogram(axis, bins=newaxis, weights=weight)
+
+        parameter_res = sum_yz / sum_z
+
+    return parameter_res[:]
+def mtm_psd(signal, fs=1., detrend=True, NW=2.5):
+    # a simple wrapper for nitime multi-taper-method-psd
+
+    # linear detrending
+    if detrend:
+        xs = np.array(range(len(signal)))
+        a, b = scipy.stats.linregress(xs, signal, alternative='two-sided')[:2]
+        trend = a * xs + b
+        signal -= trend
+
+    ff, psd = nitime.algorithms.multi_taper_psd(
+        signal, NW=NW, adaptive=False, jackknife=False, Fs=fs, sides='onesided'
+    )[:2]
+
+    return ff, psd
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+
+prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
+prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
+sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
+prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
+temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
+
+LON = [137.4]
+LAT = [-68.7 ]
+NAME = 'ASUMA'
+last_snow_flake = np.datetime64('2017-01','D')
+
+prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
+prec_LMDZ = prec_LMDZ.sel(time=slice(None, last_snow_flake))
+sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
+# sp_LMDZ = sp_LMDZ.sel(time=slice(None, last_snow_flake))
+temp_LMDZ = temp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
+temp_LMDZ = temp_LMDZ.sel(time=slice(None, last_snow_flake))
+precipd18_LMDZ = prec_d18.sel(lon = LON, lat = LAT, method="nearest")
+precipd18_LMDZ = precipd18_LMDZ.sel(time=slice(None, last_snow_flake))
+precipdD_LMDZ = prec_dD.sel(lon = LON, lat = LAT, method="nearest")
+precipdD_LMDZ = precipdD_LMDZ.sel(time=slice(None, last_snow_flake))
+#========================================================================================================================
+
+time_LMDZ = prec_LMDZ.time.values
+time_in = time_LMDZ.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
+
+#=====================================================================================================================
+# delete unused dimensions
+temp = temp_LMDZ.squeeze()
+prec = prec_LMDZ.squeeze()
+precipd18O = precipd18_LMDZ.squeeze()
+precipdD = precipdD_LMDZ.squeeze()
+sp = sp_LMDZ.squeeze()
+
+#convert into ndarray
+temp = temp.values
+prec = prec.values
+precipd18O = precipd18O.values
+precipdD = precipdD.values
+sp = sp.values
+
+accu_LMDZ = np.sum(prec_LMDZ) / ((time_in[-1] - time_in[0]) / (365.25 * 24 * 3600))
+accu_LMDZ = accu_LMDZ.values/1000 #=> m of we / year
+
+rho = [300]
+depth_max = (np.sum(prec) / np.mean(rho) * 997) /1000 #total amount of snow in m
+res = 1e-2 #snow resolution for calculation of the VFC (m)
+depth_comput = np.arange(0, 50, res) #computation grid for VFC (mètre)
+
+#define stratigraphic noise:
+noise_level = 0
+noise_scale = 0
+#========================================================================================================================
+
+path = '/Volumes/LSCE/Data/ASUMA/stack_Stop0.xlsx'
+Stop_0 = pd.read_excel(path)
+# path = '/Volumes/LSCE/Data/ASUMA/stack_Stop5.xlsx'
+# Stop_5 = pd.read_excel("D:/Data/ASUMA/stack_Stop5.xlsx")
+
+# time_month = pd.date_range(start="1979-01-31", end="2024-12-31", freq="M")
+# time_month = np.flip(time_month.astype('int64') // 1_000_000_000)
+
+rho_profil = np.array([6e-12, -5e-08, 0.0002, 0.3624])*1000
+accu_stop0 = 0.22 #m of we / an
+
+precip_factor = accu_LMDZ / accu_stop0
+
+#===================================================================
+
+depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
+    time_in, temp, prec/precip_factor, precipd18O, precipdD,  noise_level, noise_scale, depth_comput, sp, d18_from_temp=True,
+    rho_profil=rho_profil)
+
+time = time/(365.5*24*3600) + 1970
+
+ind_nan = ~np.isnan(d18O_from_temp)
+
+x = time[ind_nan]
+y = d18O_from_temp[ind_nan]
+rho = rho[ind_nan]
+
+y = resample(y, x, rho, Stop_0['date_year'].values)
+
+# plt.figure(1)
+# plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'])
+# plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'])
+# plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'])
+# plt.plot(Stop_0['date_year'].values, y, label='d18 from temp.')
+# plt.legend(loc='upper left')
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
+
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color='orange')
+
+ax.set_xlabel('Age (years)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+# ax.set_xlim([625, 628])
+# ax.set_ylim([-70, -42])
+ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True, NW=i)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="d18 from temp", color='orange')
+ax.set_xlabel('Frequency (1/years)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_2_a.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+#===================================================================
+
+depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
+    time_in, temp, prec/precip_factor, precipd18O, precipdD,  noise_level, noise_scale, depth_comput, sp, rho_profil=rho_profil)
+
+time = time/(365.5*24*3600) + 1970
+
+ind_nan = ~np.isnan(d18O_from_temp)
+
+x = time[ind_nan]
+y = d18O[ind_nan]
+rho = rho[ind_nan]
+
+y = resample(y, x, rho, Stop_0['date_year'].values)
+
+plt.figure(2)
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'])
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'])
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'])
+plt.plot(Stop_0['date_year'].values, y, label='d18 from LMDZ')
+plt.legend(loc='upper left')
+
+ind_nan = ~np.isnan(d18O_from_temp)
+
+x = time[ind_nan]
+y = d18O_diff[ind_nan]
+rho = rho[ind_nan]
+
+y = resample(y, x, rho, Stop_0['date_year'].values)
+
+plt.figure(3)
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'])
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'])
+plt.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'])
+plt.plot(Stop_0['date_year'].values, y, label='d18 from LMDZ')
+plt.legend(loc='upper left')
+
+
+#===================================================================
+plt.show()

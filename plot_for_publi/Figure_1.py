@@ -1,13 +1,14 @@
 import xarray as xr
 import numpy as np
 from src import VFC_generator
-from src.utils import utils
-from scipy.signal import welch
+# from src.utils import utils
+# from scipy.signal import welch
 import scipy.stats
 import nitime
 import matplotlib.pyplot as plt
-from scipy.interpolate import interp1d
+# from scipy.interpolate import interp1d
 import pandas as pd
+import matplotlib as mpl
 
 #===================================================================
 
@@ -89,7 +90,7 @@ def logsmooth_python(psd, f, dflog=0.005):
 
 #===================================================================
 
-path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -232,7 +233,7 @@ rho_profil = [0, 350] #densité cte de 350 (comme à la surface)
 
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec_cte, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, d18_from_temp=True,
+    time_in, temp, prec_cte, precipd18O, precipdD, noise_level, noise_scale, depth_comput, sp, d18_from_temp=True,
     rho_profil=rho_profil, thinning_profil=thinning_file))
 
 x = depth
@@ -254,7 +255,8 @@ for i in NW_range:
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_ylim([-75, -35])
+    ax.set_ylim([-70, -42])
+    ax.set_xlim([0, 3])
     ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -274,14 +276,18 @@ for i in NW_range:
     ax.spines['right'].set_visible(False)
     plt.tight_layout()
     plt.legend()
-
-# #============================================================================
-# #precip interm.
-# #============================================================================
+    plt.savefig("figure_1_a.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
+#
+# # #============================================================================
+# # #precip interm.
+# # #============================================================================
 
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, d18_from_temp=True,
+    time_in, temp, prec, precipd18O, precipdD,  noise_level, noise_scale, depth_comput, sp, d18_from_temp=True,
     rho_profil=rho_profil, thinning_profil=thinning_file))
 
 x = depth
@@ -301,7 +307,8 @@ for i in NW_range:
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_ylim([-75, -35])
+    ax.set_ylim([-70, -42])
+    ax.set_xlim([0, 3])
     ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -324,14 +331,18 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-# #============================================================================
-# #stratigraphic noise + sublimation + metamorphism
-# #============================================================================
-#todo un FVC_generator uniquement pour ajouter un metamorphism simulé
+    plt.savefig("figure_1_b.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
+# # #============================================================================
+# # #stratigraphic noise + sublimation + metamorphism
+# # #============================================================================
+# #todo un FVC_generator uniquement pour ajouter un metamorphism simulé
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
-    VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
-    rho_profil=rho_profil, evap=evap_DC))
+    VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
+    time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
+    rho_profil=rho_profil, evap=evap_DC, metamorphism=True,  thinning_profil=thinning_file))
 
 x = depth
 y = d18O_from_temp
@@ -350,7 +361,8 @@ for i in NW_range:
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_ylim([-75, -35])
+    ax.set_ylim([-70, -42])
+    ax.set_xlim([0, 3])
     ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -361,7 +373,7 @@ for i in NW_range:
 
     ax = ax_fig[1]
 
-    ax.loglog(frequencies, psd_smooth, linewidth=2, label="wind redistribution", color='orange')
+    ax.loglog(frequencies, psd_smooth, linewidth=2, label="Surface module", color='orange')
     ax.set_xlabel('Frequency (1/m)')
     ax.set_ylabel('PSD')
     ax.set_xlim([0.1, 100])
@@ -373,13 +385,17 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-# #============================================================================
-# #densification:
-# #============================================================================
+    plt.savefig("figure_1_c.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
+# # #============================================================================
+# # #densification:
+# # #============================================================================
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
-    VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
-    rho_profil=None, thinning_profil=thinning_file))
+    VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
+    time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
+    rho_profil=None, evap=evap_DC, metamorphism=True,  thinning_profil=thinning_file))
 
 x = depth
 y = d18O_from_temp
@@ -398,7 +414,8 @@ for i in NW_range:
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_ylim([-75, -35])
+    ax.set_ylim([-70, -42])
+    ax.set_xlim([0, 3])
     ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -421,13 +438,17 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
-# #============================================================================
-# #firn diffusion:
-# #============================================================================
+    plt.savefig("figure_1_d.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
+# # #============================================================================
+# # #firn diffusion:
+# # #============================================================================
 depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
-    VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
-    rho_profil=None, thinning_profil=thinning_file))
+    VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
+    time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
+    rho_profil=None, evap=evap_DC, metamorphism=True, thinning_profil=thinning_file))
 
 x = depth
 y = d18O_from_temp_diff
@@ -442,11 +463,12 @@ for i in NW_range:
     nan_mask = ~np.isnan(y)
 
     ax.plot(x[nan_mask], y[nan_mask],
-             color='orange')
+             color='orange', rasterized=False)
 
     ax.set_xlabel('Depth (m s.e.)')
     ax.set_ylabel('δ¹⁸O (per mil)')
-    ax.set_ylim([-75, -35])
+    ax.set_ylim([-70, -42])
+    ax.set_xlim([0, 3])
     ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -457,7 +479,7 @@ for i in NW_range:
 
     ax = ax_fig[1]
 
-    ax.loglog(frequencies, psd_smooth, linewidth=2, label="firn diffusion", color='orange')
+    ax.loglog(frequencies, psd_smooth, linewidth=2, label="firn diffusion", color='orange', rasterized=False)
     ax.set_xlabel('Frequency (1/m)')
     ax.set_ylabel('PSD')
     ax.set_xlim([0.1, 100])
@@ -469,77 +491,86 @@ for i in NW_range:
 
     plt.tight_layout()
     plt.legend()
+    plt.savefig("figure_1_e.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
 #============================================================================
 # ice thinning and diffusion:
 #============================================================================
-#
-# thinning_file = pd.read_excel('C:/Users/cleroy/Documents/Thinning_temp_EDC.xlsx')
-#
-# start = pd.to_datetime(time_LMDZ[0]).year
-# end = pd.to_datetime(time_LMDZ[-1]).year
-#
-# n_years = end - start + 1  # = 46
-# factor = int(500000 / n_years)
-#
-# prec = np.tile(prec, factor)
-# temp = np.tile(temp, factor)
-# precipd18O = np.tile(precipd18O, factor)
-# precipdD = np.tile(precipdD, factor)
-#
-# time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
-#
-# res = 1e-2 #snow resolution for calculation of the VFC (m)
-# depth_comput = np.arange(0, 5000, res) #computation grid for VFC (mètre)
-#
-# depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
-#     VFC_generator.Virtual_Firn_Core_generator_1D(
-#     time_in, temp, prec, precipd18O, precipdD, sp, 0.5, 2, depth_comput, d18_from_temp=True,
-#     rho_profil=None, thinning_profil=thinning_file))
-#
-# x = depth
-# y = d18O_from_temp_diff
-#
-# for i in NW_range:
-#
-#     fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-#
-#     for ax in ax_fig:
-#         ax.set_box_aspect(1)  # chaque subplot devient carré
-#
-#     ax = ax_fig[0]
-#
-#     nan_mask = ~np.isnan(y)
-#
-#     ax.plot(x[nan_mask], y[nan_mask],
-#              color='orange')
-#
-#     ax.set_xlabel('Depth (m s.e.)')
-#     ax.set_ylabel('δ¹⁸O (per mil)')
-#     ax.set_xlim([625, 628])
-#     ax.set_ylim([-75, -35])
-#     ax.legend()
-#     ax.spines['top'].set_visible(False)
-#     ax.spines['right'].set_visible(False)
-#
-#     frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True, NW=i)
-#
-#     psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-#
-#     ax = ax_fig[1]
-#
-#     ax.loglog(frequencies, psd_smooth, linewidth=2, label="ice thinning and diffusion", color='orange')
-#     ax.set_xlabel('Frequency (1/m)')
-#     ax.set_ylabel('PSD')
-#     ax.set_xlim([0.1, 100])
-#     ax.set_ylim([0.001, 40])
-#     ax.spines['top'].set_visible(False)
-#     ax.spines['right'].set_visible(False)
-#     plt.tight_layout()
-#     plt.legend()
-#
-#     plt.tight_layout()
-#     plt.legend()
-#
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/Documents/Thinning_temp_EDC.xlsx'
+
+thinning_file = pd.read_excel(path)
+
+start = pd.to_datetime(time_LMDZ[0]).year
+end = pd.to_datetime(time_LMDZ[-1]).year
+
+n_years = end - start + 1  # = 46
+factor = int(40000 / n_years)
+
+prec = np.tile(prec, factor)
+temp = np.tile(temp, factor)
+precipd18O = np.tile(precipd18O, factor)
+precipdD = np.tile(precipdD, factor)
+evap_DC = np.tile(evap_DC, factor)
+
+time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
+
+res = 1e-2 #snow resolution for calculation of the VFC (m)
+depth_comput = np.arange(0, 2000, res) #computation grid for VFC (mètre)
+
+depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
+    VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
+    time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
+    rho_profil=None, evap=evap_DC, metamorphism=True, thinning_profil=thinning_file))
+
+x = depth
+y = d18O_from_temp_diff
+
+for i in NW_range:
+
+    fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
+
+    for ax in ax_fig:
+        ax.set_box_aspect(1)  # chaque subplot devient carré
+
+    ax = ax_fig[0]
+
+    nan_mask = ~np.isnan(y)
+
+    ax.plot(x[nan_mask], y[nan_mask],
+             color='orange')
+
+    ax.set_xlabel('Depth (m s.e.)')
+    ax.set_ylabel('δ¹⁸O (per mil)')
+    ax.set_xlim([625, 628])
+    ax.set_ylim([-70, -42])
+    ax.legend()
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True, NW=i)
+
+    psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+    ax = ax_fig[1]
+
+    ax.loglog(frequencies, psd_smooth, linewidth=2, label="ice thinning and diffusion", color='orange')
+    ax.set_xlabel('Frequency (1/m)')
+    ax.set_ylabel('PSD')
+    ax.set_xlim([0.1, 100])
+    ax.set_ylim([0.001, 40])
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    plt.tight_layout()
+    plt.legend()
+
+    plt.tight_layout()
+    plt.legend()
+    plt.savefig("figure_1_f.pdf",
+                format='pdf',
+                dpi=300,
+                bbox_inches='tight')
 
 #============================================================================
 
