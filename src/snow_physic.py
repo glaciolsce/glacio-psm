@@ -379,7 +379,8 @@ def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
     noise_scale_e = noise_scale_m/res
 
     # Génération du bruit blanc dépendant de noise_scale
-    wn18Oc = np.random.randn(int(np.ceil(len(d18O_interp) / noise_scale_e)))
+    np.random.seed(0)
+    wn18Oc = np.random.randn(int(len(d18O_interp) / noise_scale_e))
 
     wn18O = np.repeat(wn18Oc, int(noise_scale_e))
 
