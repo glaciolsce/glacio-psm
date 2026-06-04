@@ -1,7 +1,10 @@
 import numpy as np
+# from fontTools.misc.cython import returns
 import src.init_snowpack as snow_pack
 import scipy
 import src.isotopes
+# from src.utils.resampling import d18O, dD
+
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
     # Calculate the diffusion length in polar firn.
@@ -403,11 +406,10 @@ def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
     return d18O_interp
 
 
-##########################################################################
+#===============================================================================================
+#SUBLIMATION AND METAMORPHISM:
+#===============================================================================================
 
-# NEW ROUTINES ADRIEN
-# NOUVELLES FONCTIONS
-### METAMORPHISME
 
 def Dv(T, P=2 / 3):
     # eq 19 in Johnsen 2000
@@ -753,3 +755,88 @@ def get_tanalytic(tsurf, dt, D):
             zz, ti)
 
     return Tanalytic, Tanalytic_and_surface
+
+
+def sublimation_metamorphism(d18O,
+                             dD,
+                             rho,
+                             depth,
+                             time_evap,
+                             surf_temp,
+                             depth_raw_snow_uncompacted,
+                             evap_flux,
+                             metamorphism=True):
+    # we go through the timeloop in isotopic ratios
+    R_18O = src.isotopes.delta_to_R(d18O, '18O')
+    R_D = src.isotopes.delta_to_R(dD, 'D')
+
+    dt = np.diff(time_evap)[0]
+    res = np.mean(np.diff(depth))
+
+    # get position of depth of day i in the equidistant array
+    # notice the inversion here again because we are running forward in time and depth_raw was flipped
+    # (everything would be more natural in reversed "elevation" scale, maybe..
+    surfind = np.digitize(depth_raw_snow_uncompacted[::-1], depth)
+
+    ##!!! the meat
+
+    minind = np.argmax(
+        surfind < len(depth))  # before this index, nothing as build up, we would manipulate empty arrays
+
+    #TODO: Calonne et al., 2014 thermal diffusivity of snow
+    D = 7.5 / 3600 / 24 / 365.25  # 7.5m2/year thermal diffusivity IN SNOW DEPTH EQUIVALENT in seconds
+    Tanalytic, Tanalytic_and_surface = get_tanalytic(surf_temp, dt, D) #dt  en sec.
+    #phi0 = 0 no need for phasing here
+
+    meta_window = 2.  # start with 30 centimeters
+    meta_depth_array = np.arange(0, meta_window, res)
+    meta_depth_e = int(np.ceil(meta_window / res))
+
+    # sublimation depth
+
+    subl_depth = 4e-2  # 5 centimeters
+    subl_window = 5 * subl_depth
+
+    subl_depth_array = np.arange(0, subl_window, res)
+    weight = sublimation_profile(subl_depth_array, subl_depth, sublprofile='exponential')
+    subl_depth_e = int(np.ceil(subl_window / res))
+
+        ## TIMELOOP
+    for i in range(minind, len(time_evap)):
+        # for i in tqdm(range(minind,100000)):
+
+        surfindi = surfind[i]
+
+        ### !!! SUBLIMATION ZONE !!!
+        sublsli = slice(surfindi, surfindi + subl_depth_e)
+
+        R18Oi = R_18O[sublsli]
+        RDi = R_D[sublsli]
+        rhoi = rho[sublsli]
+
+        TEi = evap_flux[i] * weight
+        TEi = TEi[:len(rhoi)]  # truncate TEi for the bottom part
+
+        rhoi, R18Oi, RDi = sublimation_step(rhoi, R18Oi, RDi, surf_temp[i], TEi, res, R18Ovap=None, RDvap=None,
+                                                ndiff=0.4,
+                                                alphamodel='Maj',
+                                                h=0.8)
+
+        R_18O[sublsli] = R18Oi
+
+        R_D[sublsli] = RDi
+
+        rho[sublsli] = rhoi
+
+        ### !!! METAMORPHISM ZONE !!!
+    #TODO: what input for metamorphism ? hourly data not realistic. daily amplitude of temperature cycle ?
+        if metamorphism == True:
+            sigma18 = 2 * np.ones(len(d18O))
+            d18O = Diffuse_record_1D(d18O, sigma18 / 100, res)
+
+        # post timeloop
+        # revert back to delta values... if you prefer this
+        d18O = src.isotopes.R_to_delta(R_18O, '18O')
+        dD = src.isotopes.R_to_delta(R_D, 'D')
+
+    return d18O, dD, rho
