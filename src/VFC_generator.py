@@ -16,10 +16,10 @@ def Virtual_Firn_Core_generator_1D(time,
                                    precipd18O = None,
                                    precipdD = None,
                                    depth_comput = None,
+                                   diffusion = None,
                                    noise_level= 0,
                                    noise_scale = 0,
                                    sp=650,
-                                   d18_from_temp = False,
                                    rho_profil = None,
                                    rho_surface = None,
                                    domaine  = 'Ant',
@@ -244,7 +244,7 @@ def Virtual_Firn_Core_generator_1D(time,
                                                        res)
     
     # =======================================================================================
-    # STEP 6 thining
+    # STEP 6 thinning
     # =======================================================================================
 
     time, depth, d18O, dD, rho, thinning, borehole_temperature = physics.thinning(time,
@@ -258,23 +258,25 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
     # STEP 5 diffusion
     # =======================================================================================
-    
-    #diffusion length:
-    sigma18, sigmaD = physics.diffusion_length(depth,
-                                               time,
-                                               rho,
-                                               surf_temp_mean,
-                                               mean_accu,
-                                               sp,
-                                               thinning,
-                                               borehole_temperature)
-    
-    d18O_diff = physics.Diffuse_record_1D(d18O,
-                                          sigma18 / 100, # sigma/100 because sigma is in centimeters
-                                          res)
-    dD_diff = physics.Diffuse_record_1D(dD,
-                                        sigmaD / 100, # sigma/100 because sigma is in centimeters
-                                        res)
+
+    if diffusion is not None:
+
+        #diffusion length:
+        sigma18, sigmaD = physics.diffusion_length(depth,
+                                                   time,
+                                                   rho,
+                                                   surf_temp_mean,
+                                                   mean_accu,
+                                                   sp,
+                                                   thinning,
+                                                   borehole_temperature)
+
+        d18O = physics.Diffuse_record_1D(d18O,
+                                              sigma18 / 100, # sigma/100 because sigma is in centimeters
+                                              res)
+        dD = physics.Diffuse_record_1D(dD,
+                                            sigmaD / 100, # sigma/100 because sigma is in centimeters
+                                            res)
     
     # ===================================================================================================================================
     # Fill output arrays:
@@ -284,18 +286,10 @@ def Virtual_Firn_Core_generator_1D(time,
     # if it is shorter we just have to truncate it
     
     #depth_even = depth_comput
-    
-    d18O_diff_nan = np.full(depth_comput.shape,np.nan)
-    d18O_diff_nan[:len(depth)] = d18O_diff[:len(depth_comput)]
-    d18O_diff = d18O_diff_nan
-    
+
     d18O_nan = np.full(depth_comput.shape,np.nan)
     d18O_nan[:len(depth)] = d18O[:len(depth_comput)]
     d18O = d18O_nan
-    
-    dD_diff_nan = np.full(depth_comput.shape,np.nan)
-    dD_diff_nan[:len(depth)] = dD_diff[:len(depth_comput)]
-    dD_diff = dD_diff_nan
     
     dD_nan = np.full(depth_comput.shape,np.nan)
     dD_nan[:len(depth)] = dD[:len(depth_comput)]
@@ -309,29 +303,19 @@ def Virtual_Firn_Core_generator_1D(time,
     rho_nan[:len(depth)] = rho[:len(depth_comput)]
     rho = rho_nan
     
-    sigma18_nan = np.full(depth_comput.shape,np.nan)
-    sigma18_nan[:len(depth)] = sigma18[:len(depth_comput)]
-    sigma18 = sigma18_nan
-    
-    sigmaD_nan = np.full(depth_comput.shape,np.nan)
-    sigmaD_nan[:len(depth)] = sigmaD[:len(depth_comput)]
-    sigmaD = sigmaD_nan
+    # sigma18_nan = np.full(depth_comput.shape,np.nan)
+    # sigma18_nan[:len(depth)] = sigma18[:len(depth_comput)]
+    # sigma18 = sigma18_nan
+    #
+    # sigmaD_nan = np.full(depth_comput.shape,np.nan)
+    # sigmaD_nan[:len(depth)] = sigmaD[:len(depth_comput)]
+    # sigmaD = sigmaD_nan
     
     depth = depth_comput
     
-    # sigma18_firn_nan = np.empty(depth_even.shape)
-    # sigma18_firn_nan[:] = np.nan
-    # sigma18_firn_nan[:len(sigma18_firn)] = sigma18_firn
-    # sigma18_firn = sigma18_firn_nan
-    #
-    # sigma18_ice_nan = np.empty(depth_even.shape)
-    # sigma18_ice_nan[:] = np.nan
-    # sigma18_ice_nan[:len(sigma18_ice)] = sigma18_ice
-    # sigma18_ice = sigma18_ice_nan
-    
     # ===================================================================================================================================
     
-    return depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD
+    return depth, time, d18O, dD, rho
 
 #
 # def Virtual_Firn_Core_generator_1D_meta_simu(time, temp, prec, precipd18O, precipdD, noise_level, noise_scale, depth_comput,
