@@ -2,7 +2,7 @@ import numpy as np
 import scipy.interpolate
 import scipy.stats
 import pandas as pd
-import src.utils.utils as utils
+import src.utils as utils
 import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 import src.isotopes as iso
@@ -21,7 +21,10 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
                                    metamorphism = False,
                                    showdetails = False,
                                    difftsurfseasonal=True,
-                                  sigma_mix=0.,bs=1,nt=1):
+                                   ovapd18O = None,
+                                   ovapdD = None,
+                                   ovapd17O = None,
+                                  sigma_mix=0.,bs=1,nt=1,subl_depth_m=5e-2,ndiff = 0.4):
 
     #TODO: fichier parametrisation
     """
@@ -90,6 +93,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     
     # accu : mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     accu = np.sum(prec) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+    dt = np.diff(time)[0] # in seconds
+    Dtherm = 20/365.25/24/3600 # thermal diffusivity of snow in m2/s
 
 
     if evap is not None:
@@ -97,15 +102,36 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
         accu = accu-subl
 
     if tsurf is None:
-        tsurf = temp # take atmospheric temperature as input
+        #tsurf0 is the surface temperature at depth=0
+        tsurf0 = np.array(temp) # take atmospheric temperature as input
+        # compute the fourrier transform in daily resolution because
+        # we only extract the seasonal cycle anyways 
+        tsurf0d = utils.np_block_average(tsurf0,int(24*3600/dt))
+        tsurf_analytic,_ = physics.get_tanalytic(tsurf0d,24*3600,Dtherm,showdetails=showdetails)
+        get_tprofile = tsurf_analytic
+        
+    elif type(tsurf) == np.ndarray:
+        # tsurf should always be given  with the same length
+        assert tsurf.shape[0] == len(temp)
+        if len(tsurf.shape)==1:
+            tsurf0 = np.array(tsurf)
+            tsurf0d = utils.np_block_average(tsurf0,int(24*3600/dt))
+            tsurf_analytic,_ = physics.get_tanalytic(tsurf0d,24*3600,Dtherm,showdetails=showdetails)
+            get_tprofile = tsurf_analytic
+            
+        elif len(tsurf.shape)==2:
+            tsurf0 = np.array(tsurf[:,0])
+            tsurf0d = utils.np_block_average(tsurf0,int(24*3600/dt))
+            tsurf_analytic,_ = physics.get_tanalytic(tsurf0d,24*3600,Dtherm,showdetails=showdetails)
+            # very simple extractor
+            # assuming that tsurf has the same timestep as temp
+            # and same resolution res as input resolution of the vfc
+            get_tprofile = lambda zz,tt: tsurf[int(tt/dt),:len(zz)] 
         
     if showdetails: print('accu=',accu)
 
-    dt = np.diff(time)[0] # in seconds
 
-    Dtherm = 20/365.25/24/3600 # thermal diffusivity of snow in m2/s
     
-    tsurf_analytic,_ = physics.get_tanalytic(tsurf,dt,Dtherm,showdetails=showdetails)
     # Negative precipitation cannot be taken into account
     # set prec_snow_threshold (in m day-1 snow equivalent)
     
@@ -113,7 +139,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     mask_prec = prec >= prec_threshold
     prec = np.where(mask_prec, prec, 0)
     
-    tsurf_mean = np.nanmean(tsurf)
+    tsurf_mean = np.nanmean(tsurf0)
     tatm_mean = np.nanmean(temp)
     
     # =======================================================================================
@@ -233,7 +259,22 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     R18O_interp = iso.delta_to_R(d18O_interp, '18O')
     RD_interp = iso.delta_to_R(dD_interp, 'D')
     R17O_interp = iso.delta_to_R(d17O_interp, '17O')
- 
+
+    # vapor
+    # maybe not the smartest way but this is what I can do now
+    if ovapd18O is not None:
+        R18Ovap = iso.delta_to_R(ovapd18O, '18O')
+    else:
+        R18Ovap = np.full(time.shape,np.nan)    
+    if ovapdD is not None:
+        RDvap = iso.delta_to_R(ovapdD, 'D')
+    else:
+        RDvap = np.full(time.shape,np.nan)
+    if ovapd17O is not None:
+        R17Ovap = iso.delta_to_R(ovapd17O, '17O')
+    else:
+        R17Ovap = np.full(time.shape,np.nan)
+        
     # get position of depth of day i in the equidistant array
     # notice the inversion here again because we are running forward in time and depth_raw was flipped
     # (everything would be more natural in reversed "elevation" scale, maybe..
@@ -249,28 +290,35 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     #Tanalytic, Tanalytic_and_surface = physics.get_tanalytic(temp, dt, D) #dt  en sec.
     #phi0 = 0 no need for phasing here
     
-    meta_window = 2.  # start with 30 centimeters
+    meta_window = 2.  # start with 2 meters at 1mm res
     meta_depth_array = np.arange(0, meta_window, res)
     meta_depth_e = int(np.ceil(meta_window / res))
     
     # sublimation depth
     
-    subl_depth = 4e-2  # 5 centimeters
-    subl_window = 5 * subl_depth
+    #subl_depth = 4e-2  # 5 centimeters
+    subl_window = 5 * subl_depth_m
     
     subl_depth_array = np.arange(0, subl_window, res)
-    weight = physics.sublimation_profile(subl_depth_array, subl_depth, sublprofile='exponential')
+    
+    weightsubl = physics.sublimation_profile(subl_depth_array, subl_depth_m, sublprofile='exponential')
+    #condensation depth set to 3mm
+    cond_depth_m = 3e-3
+    weightcond = physics.sublimation_profile(subl_depth_array, cond_depth_m, sublprofile='exponential')
+    
     subl_depth_e = int(np.ceil(subl_window / res))
 
-    surf_window_m = 1. # a window to extract top 1m of uncompacted snow
+    surf_window_m = 1e-1 #update 10cm otherwise we fill up disk space # a window to extract top 1m of uncompacted snow
     surf_window_e = int(np.ceil(surf_window_m/ res))
     
+    surfdepth = np.arange(0,int(np.ceil(surf_window_m/ res))*res,res)
     #2d view
     R18O_array = np.full((len(time),surf_window_e),np.nan)
     RD_array = np.full((len(time),surf_window_e),np.nan)
     R17O_array = np.full((len(time),surf_window_e),np.nan)
     rho_array = np.full((len(time),surf_window_e),np.nan)
-    
+    temp_array = np.full((len(time),surf_window_e),np.nan)
+    mexcess_array = np.full((len(time),surf_window_e),np.nan)
     ## TIMELOOP
     timerange = range(minind, len(time))
     if showdetails is True:
@@ -282,19 +330,38 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
         ### !!! SUBLIMATION ZONE !!!
         if evap is not None:
             sublsli = slice(surfindi, surfindi + subl_depth_e)
+
+            if False:
+                #ines ollivier a.k.a input output mixing
+                iodepth = 4e-2 #4cm mixing
+                ioslice = slice(surfindi,surfindi+int(iodepth/res))
+                R18O_interp[ioslice] = np.nansum(R18O_interp[ioslice]*rho_interp[ioslice])/np.nansum(rho_interp[ioslice])
+                RD_interp[ioslice] = np.nansum(RD_interp[ioslice]*rho_interp[ioslice])/np.nansum(rho_interp[ioslice])
+                R17O_interp[ioslice] = np.nansum(R17O_interp[ioslice]*rho_interp[ioslice])/np.nansum(rho_interp[ioslice])
+                rho_interp[ioslice] = np.nanmean(rho_interp[ioslice])
     
             R18Oi = R18O_interp[sublsli]
             RDi = RD_interp[sublsli]
             R17Oi = R17O_interp[sublsli]
             rhoi = rho_interp[sublsli]
-    
+
+            if evap[i]<0:
+                weight = weightcond
+                h = 2.3 # average h in condensating conditions Ollivier2025
+            else:
+                weight = weightsubl
+                h = 0.8 # average h in sublimating conditions Ollivier2025
+            
             TEi = evap[i] * weight
             TEi = TEi[:len(rhoi)]  # truncate TEi for the bottom part
     
-            rhoi, R18Oi, RDi,R17Oi = physics.sublimation_step3(rhoi, R18Oi, RDi,R17Oi, temp[i], TEi, res, R18Ovap=None, RDvap=None,
-                                                    ndiff=0.4,
+            rhoi, R18Oi, RDi,R17Oi = physics.sublimation_step3(rhoi, R18Oi, RDi,R17Oi, tsurf0[i], TEi, res, 
+                                                               R18Ovap=R18Ovap[i], 
+                                                               RDvap=RDvap[i],
+                                                               R17Ovap =R17Ovap[i],
+                                                    ndiff=ndiff,
                                                     alphamodel='Maj',
-                                                    h=0.8)
+                                                    h=h)
     
             R18O_interp[sublsli] = R18Oi
     
@@ -305,7 +372,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
             rho_interp[sublsli] = rhoi
     
         ### !!! METAMORPHISM ZONE !!!
-    #TODO: what input for metamorphism ? hourly data not realistic. daily amplitude of temperature cycle ?
+        #TODO: what input for metamorphism ? hourly data not realistic. daily amplitude of temperature cycle ?
         if metamorphism == True:
 
 
@@ -315,23 +382,25 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
             R17Oi = R17O_interp[metasli]
             rhoi = rho_interp[metasli]
     
-            #tprofilei = Tanalytic_and_surface(meta_depth_array, i, 9e-2)
-            tprofilei = tsurf_analytic(meta_depth_array,i*dt)
+            tprofilei = get_tprofile(meta_depth_array,i*dt)
             tprofilei = tprofilei[:len(rhoi)]
     
-            if len(R18Oi) > 10*bs:
+            if len(R18Oi) > 2*bs:
                 rhoi, R18Oi, RDi,R17Oi, mvapexcessi = meta_step_bb3(rhoi,
                                                            R18Oi,
                                                            RDi,
                                                            R17Oi,
                                                            tprofilei,
                                                            dz=res,
-                                                           dt=3600,
+                                                           dt=dt,
                                                            vapscheme='touzeau',
                                                            ndiff=1.,
                                                            alphamodel='Maj',
                                                            blocksize=bs,
                                                            ntimesteps = nt)
+                
+                #temp_array[i][:len(R18Oi)] = np.array(tprofilei)
+                #mexcess_array[i][:len(R18Oi)] = np.array(mvapexcessi)
     
             R18O_interp[metasli] = R18Oi
     
@@ -340,6 +409,9 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
             R17O_interp[metasli] = R17Oi
 
             rho_interp[metasli] = rhoi
+
+            
+
 
         #now save the master array from surface to bottom
         surfsli = slice(surfindi,surfindi+surf_window_e)
@@ -357,7 +429,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     
     d18O_array = iso.R_to_delta(R18O_array,'18O')
     dD_array = iso.R_to_delta(RD_array,'D')
-    d17O_array = iso.R_to_delta(RD_array,'17O')
+    d17O_array = iso.R_to_delta(R17O_array,'17O')
 
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise
@@ -472,7 +544,7 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     # Bypass thinning, only do firn for now
     if difftsurfseasonal is True:
         print('mean input tatm',np.nanmean(temp))
-        print('mean input tsurf',np.nanmean(tsurf))
+        print('mean input tsurf',np.nanmean(tsurf0))
         print('mean analytic',np.nanmean(tsurf_analytic(0,np.arange(0,24*365.25,1)*3600)))
         sigma18,sigmaD,sigma17 = physics.Diffusionlength_1D_seasonal(depth_even,rho_even,tsurf_analytic,sp,accu)
     else:
@@ -508,9 +580,9 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     #print(sigma18)
     #print(sigmaD)
 
-    d18O_diff = physics.Diffuse_record_OLD(d18O_even, sigma18, res)  # sigma/100 because sigma is in centimeters
-    dD_diff = physics.Diffuse_record_OLD(dD_even, sigmaD, res)
-    d17O_diff = physics.Diffuse_record_OLD(d17O_even,sigma17,res)
+    d18O_diff = physics.Diffuse_record_1D_noloop(d18O_even, sigma18, res)  # sigma/100 because sigma is in centimeters
+    dD_diff = physics.Diffuse_record_1D_noloop(dD_even, sigmaD, res)
+    d17O_diff = physics.Diffuse_record_1D_noloop(d17O_even,sigma17,res)
     
     #===================================================================================================================================
     # Fill output arrays:
@@ -542,8 +614,8 @@ def Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precip
     else:
         pass
         #===================================================================================================================================
-    
-    return depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff,d17O_even,d17O_diff, rho_even, sigma18, sigmaD,sigma17,d18O_array,dD_array,d17O_array,rho_array
+    print('vfc done')
+    return depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff,d17O_even,d17O_diff, rho_even, sigma18, sigmaD,sigma17,surfdepth,d18O_array,dD_array,d17O_array,rho_array,temp_array,mexcess_array
 
 def VFC_wrapper(date, temp, prec, precipd18O, precipdD,precipd17O,
                                    tsurf = None,
@@ -555,13 +627,15 @@ def VFC_wrapper(date, temp, prec, precipd18O, precipdD,precipd17O,
                                    metamorphism = False,
                                    showdetails = False,
                                    difftsurfseasonal=True,
-                                   sigma_mix = 0.,bs=1,nt=1):
+                                   ovapd18O = None,
+                                   ovapdD = None,
+                                   ovapd17O = None,
+                                   sigma_mix = 0.,bs=1,nt=1,subl_depth_m=5e-2,ndiff=0.4):
 
     # a wrapper function that takes Virtual_Firn_Core_generator_1D and packs the output and input inside a xarray
-    
     time = np.array((pd.DatetimeIndex(date)-pd.Timestamp('1970-1-1'))/pd.Timedelta('1s')) # from timestamps to seconds
     
-    depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, d17O_even,d17O_diff,rho_even, sigma18, sigmaD,sigma17,d18O_array,dD_array,d17O_array,rho_array =Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precipd17O,
+    depth_even, time_even, d18O_even, d18O_diff, dD_even, dD_diff, d17O_even,d17O_diff,rho_even, sigma18, sigmaD,sigma17,surfdepth,d18O_array,dD_array,d17O_array,rho_array,temp_array,mexcess_array =Virtual_Firn_Core_generator_1D(time, temp, prec, precipd18O, precipdD,precipd17O,
                                    tsurf=tsurf,noise_level=noise_level , noise_scale=noise_scale, 
                                    depth_comput=depth_comput,res=res, 
                                    sp=sp, rho_profil = rho_profil, 
@@ -569,36 +643,56 @@ def VFC_wrapper(date, temp, prec, precipd18O, precipdD,precipd17O,
                                    mixing_scale_m=mixing_scale_m, evap=evap, 
                                    metamorphism=metamorphism,
                                    showdetails=showdetails,
-                                   difftsurfseasonal=difftsurfseasonal,bs=bs,nt=nt)
+                                   difftsurfseasonal=difftsurfseasonal,bs=bs,nt=nt,
+                                   ovapd18O = ovapd18O,
+                                   ovapdD = ovapdD,
+                                   ovapd17O = ovapd17O,
+                                   subl_depth_m = subl_depth_m,
+                                   ndiff=ndiff)
+    
+    
+    
+    
     ds = xr.Dataset(
     data_vars=dict(
         #precipinput
         precipd18O = (["time"], precipd18O),
+        precipdD = (["time"], precipdD),
+        precipd17O = (["time"], precipd17O),
         precipdexc = (["time"], precipdD-8*precipd18O),
         #17O-excess = ln (d17O + 1) – 0.528 * ln (d18O + 1)
-        precipOexc = (["time"],np.log(precipd17O*1e-3+1)-0.528*np.log(precipd18O*1e-3+1)),
+        precipOexc = (["time"],1e6*(np.log(precipd17O*1e-3+1)-0.528*np.log(precipd18O*1e-3+1))),
         #surfacepart
         surfd18O = (["time","surfdepth"], d18O_array),
+        surfdD =(["time","surfdepth"],dD_array),
         surfdexc =(["time","surfdepth"],dD_array-8*d18O_array ),
-        surfOexc = (["time","surfdepth"],np.log(d17O_array*1e-3+1)-0.528*np.log(d18O_array*1e-3+1)),
+        surfd17O = (["time","surfdepth"], d17O_array),
+        surfOexc = (["time","surfdepth"],1e6*(np.log(d17O_array*1e-3+1)-0.528*np.log(d18O_array*1e-3+1))),
         surfrho = (["time","surfdepth"],rho_array),
+        surftemp = (["time","surfdepth"],temp_array),
+        surfmexcess = (["time","surfdepth"],mexcess_array),
         #firncorepart
         rho = (["depth"],rho_even),
         d18O_raw = (["depth"],d18O_even),
         dexc_raw = (["depth"],dD_even-8*d18O_even),
+        dD_raw = (["depth"],dD_even),
+        d17O_raw = (["depth"],d17O_even),
         Oexc_raw = (["depth"],np.log(d17O_even*1e-3+1)-0.528*np.log(d18O_even*1e-3+1)),
         d18O_diff = (["depth"],d18O_diff),
+        dD_diff = (["depth"],d18O_diff),
+        d17O_diff = (["depth"],d17O_diff),
         dexc_diff = (["depth"],dD_diff-8*d18O_diff),
-        Oexc_diff = (["depth"],np.log(d17O_diff*1e-3+1)-0.528*np.log(d18O_diff*1e-3+1)),
+        Oexc_diff = (["depth"],1e6*(np.log(d17O_diff*1e-3+1)-0.528*np.log(d18O_diff*1e-3+1))),
         sigma18 = (["depth"],sigma18*100),
         sigmaD = (["depth"],sigmaD*100),
         sigma17 = (["depth"],sigma17*100),
         deposition_time = (["depth"],time_even),
+        deposition_date = (["depth"],[pd.Timestamp('1970-1-1')+pd.Timedelta(ti,'s') for ti in time_even]),
     ),
     coords=dict(
         time = date,
         depth= depth_even,
-        surfdepth = depth_even[:d18O_array.shape[1]],
+        surfdepth = surfdepth,
     ),
     )
 

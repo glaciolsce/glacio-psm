@@ -599,8 +599,8 @@ def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
 def Deff(T, rho):
     rhoice = 917
 
-    Deff = Dv(T) * (3 / 2 * (1 - rho / rhoice) - 1 / 2)
-
+    #Deff = Dv(T) * (3 / 2 * (1 - rho / rhoice) - 1 / 2)
+    Deff = Dv(T)
     # Deff = Deff
 
     return Deff
@@ -789,8 +789,7 @@ def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='defau
 def meta_step3(rho, R18Osnow, RDsnow,R17Osnow, tprofile, dz, dt=3600, vapscheme='default', ndiff=1., alphamodel='Maj'):
     
     
-    mvapexcess, R18Ovapexcess, RDvapexcess,R17Ovapexcess = get_meta_flux3(rho, R18Osnow, RDsnow,R17Osnow, tprofile, dz, dt, vapscheme, ndiff,
-                                                           alphamodel)
+    mvapexcess, R18Ovapexcess, RDvapexcess,R17Ovapexcess = get_meta_flux3(rho, R18Osnow, RDsnow,R17Osnow, tprofile, dz, dt, vapscheme, ndiff, alphamodel)
 
     Msnow0 = rho * dz
     # mvapini = cv1*dz*(1-rho1/rhoice) # in units of kg/m2
@@ -852,6 +851,7 @@ def get_evap_flux_Riso(R18Osnow, RDsnow, tatm, R18Ovap, RDvap, h=0.8, ndiff=0.4,
     return R18Osf, RDsf
 
 def get_evap_flux_Riso_new(R18Osnow, RDsnow,R17Osnow, tatm, R18Ovap, RDvap,R17Ovap, h=0.8, ndiff=0.4, alphamodel='Maj'):
+    
     k18O = kdiff('Cappa', '18', ndiff)
     k17O = kdiff('Cappa', '17', ndiff)
     kD = kdiff('Cappa', 'D', ndiff)
@@ -860,18 +860,30 @@ def get_evap_flux_Riso_new(R18Osnow, RDsnow,R17Osnow, tatm, R18Ovap, RDvap,R17Ov
     alphaeq17O = Frac_eq(alphamodel, '17', tatm - 273.15)
     alphaeqD = Frac_eq(alphamodel, 'D', tatm - 273.15)
 
-    if R18Ovap is None:
+    #if R18Ovap is not None:
+    if np.isfinite(R18Ovap):
+        #Your regular Craig and Gordon
+        R18Osf = (1 - k18O) / (1 - h) * (1 / alphaeq18O * R18Osnow - h * R18Ovap)
+    else:
         # closure assumption formula
         R18Osf = 1 / alphaeq18O * (1 - k18O) / (1 - h * k18O) * R18Osnow
-        R17Osf = 1 / alphaeq17O * (1 - k17O) / (1 - h * k17O) * R17Osnow
-        RDsf = 1 / alphaeqD * (1 - kD) / (1 - h * kD) * RDsnow
 
-    else:  # and assume RD is also not None
-        # closure assumption formula
-        R18Osf = (1 - k18O) / (1 - h) * (1 / alphaeq18O * R18Osnow - h * R18Ovap)
-        R17Osf = (1 - k17O) / (1 - h) * (1 / alphaeq17O * R17Osnow - h * R17Ovap)
+    #if RDvap is not None:
+    if np.isfinite(RDvap):
+        #Craig and Gordon
         RDsf = (1 - kD) / (1 - h) * (1 / alphaeqD * RDsnow - h * RDvap)
-
+    else:
+        # closure assumption formula
+        RDsf = 1 / alphaeqD * (1 - kD) / (1 - h * kD) * RDsnow
+    
+    #if R17Ovap is not None: 
+    if np.isfinite(R17Ovap):
+        #Craig and Gordon
+        R17Osf = (1 - k17O) / (1 - h) * (1 / alphaeq17O * R17Osnow - h * R17Ovap)
+    else: 
+        # closure assumption formula
+        R17Osf = 1 / alphaeq17O * (1 - k17O) / (1 - h * k17O) * R17Osnow
+        
     # return isotopic composition of sublimation flux
     return R18Osf, RDsf, R17Osf
 
@@ -946,7 +958,7 @@ def sublimation_profile(deptharray, subl_depth_m, sublprofile='triangle'):
         weight = np.maximum(subl_depth_m - deptharray, 0)
         weight /= np.sum(weight)
     elif sublprofile == 'square':
-        weight = (deptharray < subl_depth_m)
+        weight = np.array(deptharray < subl_depth_m).astype(float)
         weight /= np.sum(weight)
     elif sublprofile == 'exponential':
         weight = np.exp(-deptharray / subl_depth_m)

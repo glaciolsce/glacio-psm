@@ -2,7 +2,7 @@ import numpy as np
 import scipy.interpolate
 import scipy.stats
 import pandas as pd
-import src.utils.utils as utils
+import src.utils as utils
 import src.snow_physic as physics
 import src.init_snowpack as snow_pack
 import src.isotopes as iso

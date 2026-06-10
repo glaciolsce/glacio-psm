@@ -2,17 +2,8 @@ from src.snow_physic import *
 import src.isotopes as iso
 import numpy as np
 import scipy
+import src.utils as utils
 
-def np_block_average(myArray, N=2):
-    
-    #provenance stack overflow
-    #10 times faster than block averaging with scipy stats
-    
-    cum = np.cumsum(myArray,0)
-    result = cum[N-1::N]/float(N)
-    result[1:] = result[1:] - result[:-1]
-
-    return result
 
 def meta_step_bb(rho,R18Osnow,RDsnow,tprofile,dz,dt = 3600,vapscheme='default',ndiff=1.,alphamodel='Maj',blocksize=1,ntimesteps = 1):
     # bb a.k.a brigitte bardot or "by block"
@@ -29,10 +20,10 @@ def meta_step_bb(rho,R18Osnow,RDsnow,tprofile,dz,dt = 3600,vapscheme='default',n
     for i in range(ntimesteps):
 
         #start by block averaging the input arrays at N*dz = dzc (par ex. 1mm*10 = 1cm) resolution
-        rhoc = np_block_average(rho,N)
-        R18Osnowc = np_block_average(R18Osnow*rho,N)/rhoc
-        RDsnowc = np_block_average(RDsnow*rho,N)/rhoc
-        tprofilec = np_block_average(tprofile,N)
+        rhoc = utils.np_block_average(rho,N)
+        R18Osnowc = utils.np_block_average(R18Osnow*rho,N)/rhoc
+        RDsnowc = utils.np_block_average(RDsnow*rho,N)/rhoc
+        tprofilec = utils.np_block_average(tprofile,N)
         dzc = dz*float(N)
 
         mvapexcessc,R18Ovapexcessc,RDvapexcessc = get_meta_flux(rhoc,R18Osnowc,RDsnowc,tprofilec,dzc,dtf,vapscheme,ndiff,alphamodel)
@@ -73,13 +64,13 @@ def meta_step_bb3(rho,R18Osnow,RDsnow,R17Osnow,tprofile,dz,dt = 3600,vapscheme='
     for i in range(ntimesteps):
 
         #start by block averaging the input arrays at N*dz = dzc (par ex. 1mm*10 = 1cm) resolution
-        rhoc = np_block_average(rho,N)
+        rhoc = utils.np_block_average(rho,N)
         
-        R18Osnowc = np_block_average(R18Osnow*rho,N)/rhoc
-        RDsnowc = np_block_average(RDsnow*rho,N)/rhoc
-        R17Osnowc = np_block_average(R17Osnow*rho,N)/rhoc
+        R18Osnowc = utils.np_block_average(R18Osnow*rho,N)/rhoc
+        RDsnowc = utils.np_block_average(RDsnow*rho,N)/rhoc
+        R17Osnowc = utils.np_block_average(R17Osnow*rho,N)/rhoc
 
-        tprofilec = np_block_average(tprofile,N)
+        tprofilec = utils.np_block_average(tprofile,N)
         dzc = dz*float(N)
 
         mvapexcessc,R18Ovapexcessc,RDvapexcessc, R17Ovapexcessc= get_meta_flux3(rhoc,R18Osnowc,RDsnowc,R17Osnowc,tprofilec,dzc,dtf,vapscheme,ndiff,alphamodel)
