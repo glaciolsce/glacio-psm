@@ -261,24 +261,14 @@ print("Temperature at cte precip")
 
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
-# thinning = 1 => pas de thinning
-depth = np.arange(0, 4001, 1000)
-thinning_file = pd.DataFrame({
-    "depth": depth,
-    "thinning": np.ones(len(depth)),
-    "temperature": np.zeros(len(depth))
-})
-
-rho_profil = [0, 350] #densité cte de 350 (comme à la surface)
 
 depth, time, d18O, dD, rho = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in,
     temp,
     prec_cte,
-    depth_comput = depth_comput,
-    sp=sp,
-    rho_profil=rho_profil))
+    res_output = 0.01,
+    sp=sp))
 
 x = depth
 y = d18O
@@ -341,9 +331,9 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    depth_comput = depth_comput,
-    sp=sp,
-    rho_profil=rho_profil))
+    res_output = 0.01,
+    sp=sp
+    ))
 
 x = depth
 y = d18O
@@ -390,6 +380,7 @@ for i in NW_range:
                 format='pdf',
                 dpi=300,
                 bbox_inches='tight')
+
 # # #============================================================================
 # # #stratigraphic noise + sublimation + metamorphism
 # # #============================================================================
@@ -408,9 +399,8 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    depth_comput = depth_comput,
+    res_output = 0.01,
     sp=sp,
-    rho_profil=rho_profil,
     noise_level=0.5,
     noise_scale=2,
     evap_flux=evap_DC))
@@ -460,6 +450,7 @@ for i in NW_range:
                 format='pdf',
                 dpi=300,
                 bbox_inches='tight')
+
 # # #============================================================================
 # # #densification:
 # # #============================================================================
@@ -474,11 +465,12 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    depth_comput = depth_comput,
+    res_output = 0.01,
     sp=sp,
     noise_level=0.5,
     noise_scale=2,
-    evap_flux=evap_DC))
+    evap_flux=evap_DC,
+    rho_profil=None))
 
 x = depth
 y = d18O
@@ -525,6 +517,7 @@ for i in NW_range:
                 format='pdf',
                 dpi=300,
                 bbox_inches='tight')
+
 # # #============================================================================
 # # #firn diffusion:
 # # #============================================================================
@@ -538,7 +531,8 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    depth_comput = depth_comput,
+    res_output = 0.01,
+    rho_profil=None,
     diffusion = True,
     sp=sp,
     noise_level=0.5,
@@ -591,6 +585,7 @@ for i in NW_range:
                 format='pdf',
                 dpi=300,
                 bbox_inches='tight')
+
 #============================================================================
 # ice thinning and diffusion:
 #============================================================================

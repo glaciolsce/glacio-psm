@@ -27,7 +27,7 @@ def extract_and_save(model_path, path_outputs):
     prec_LMDZ = prec_LMDZ.rename({'time_counter': 'time'})
     prec_LMDZ = prec_LMDZ.drop_vars('time_centered')
 
-    # passage en kg.m2.day-1
+
 
     # sp : mean surface pressure (in hPa)
     sp_LMDZ = xr.open_mfdataset(model_path + 'psol_LMDZiso_UVT12h_*_histday_ANT.nc')['psol']
@@ -97,6 +97,7 @@ def extract_and_save(model_path, path_outputs):
 
     del precipdD_LMDZ
 
+    # passage en kg.m2.day-1
     prec_LMDZ = prec_LMDZ * (24 * 60 * 60)
 
     prec_LMDZ.to_netcdf(

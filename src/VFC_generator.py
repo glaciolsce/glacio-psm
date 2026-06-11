@@ -15,12 +15,12 @@ def Virtual_Firn_Core_generator_1D(time,
                                    precip_amount,
                                    precipd18O = None,
                                    precipdD = None,
-                                   depth_comput = None,
-                                   diffusion = None,
+                                   res_output = 0.01,
                                    noise_level= 0,
                                    noise_scale = 0,
+                                   diffusion=None,
                                    sp=650,
-                                   rho_profil = None,
+                                   rho_profil = False,
                                    rho_surface = None,
                                    domaine  = 'Ant',
                                    thinning_profil = None,
@@ -35,27 +35,20 @@ def Virtual_Firn_Core_generator_1D(time,
     physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
     :param time: 1D ndarray: timestamp: seconds since 1970-01-01
     :param surf_temp: 1D ndarray: surface air temperature (in K)
-    :param precip_amount: 1D ndarray: precipiation amount in kg.m-2
-    :param precipd18O: 1D ndarray: d18O of precipitation
-    :param precipdD: 1D ndarray: dD of precipitation
-    :param sp: 1D ndarray: surface pressure in hPa
-    :param rho_profil: polynomial representation of density vs. depth [X^n , ..., X^0]
-    :param rho_surface: list : single density of surface snow constant OR same size as time IF 'None' => use of init_snowpack.py to determine
+    :param precip_amount: 1D ndarray: precipiation amount in kg.m-2.day-1
+    :param precipd18O: 1D ndarray: d18O of precipitation (per mil)
+    :param precipdD: 1D ndarray: dD of precipitation (per mil)
+    :param res_output: scalar: final resolution of the core computed (in meter)
     :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
     :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
-    :param depth_comput: 1D ndarray : reglar grid on which the firncore is computed in meters of snow
-    :param thining_profil: [FALSE, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
-    :param mixing_scale_m: TODO
-    :return: 1D arrays correspind to:
-    depth_even
-    time_even
-    d18O_even
-    d18O_diff
-    dD_even
-    dD_diff
-    rho_even
-    sigma18
-    sigmaD
+    :param sp: scalar: mean surface pressure (hPa)
+    :param rho_profil: False, None or polynomial (False => no densification | None => densification from model (see rho_profil_model) | polynomilal representation of density vs. depth [X^n , ..., X^0]
+    :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
+    :param thinning_profil: [None, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
+    :param mixing_scale_m: scalar: width of the mixing surface layer (cm)
+    :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1
+    :param rho_profil_model: string: 'HL' (Heron-Langway) or 'SP' (SNOWPACK)
+
     """
 
     # =======================================================================================
@@ -66,7 +59,7 @@ def Virtual_Firn_Core_generator_1D(time,
     noise_scale = noise_scale / 100 # passage en m
     mixing_scale_m = mixing_scale_m /100 # passage en m
 
-    #domaine to use for surface snow or density profil calculation
+    #Parametrisation for surface snow density AND/OR density profil using SNOWPACK
     if domaine == 'Ant':
         # param_snowtemperature = snow_pack.default_param_snowtemperature_antarctica()
         param_logaccu = snow_pack.default_param_logaccu_antarctica()
@@ -81,6 +74,7 @@ def Virtual_Firn_Core_generator_1D(time,
         rho_surface = [snow_pack.init_surfacedensity(np.nanmean(surf_temp)-273.15,
                                       param_surfacedensity)]
 
+    # Threshold to prevent negative or too small precipitation
     precip_threshold = 1e-10
     mask_precip = precip_amount >= precip_threshold
     precip_amount = np.where(mask_precip, precip_amount, 0)
@@ -88,32 +82,29 @@ def Virtual_Firn_Core_generator_1D(time,
     # mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     mean_accu = np.sum(precip_amount) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
 
+    # If sublimation => mean_accumulation change
     if evap_flux is not None:
         subl = np.sum(evap_flux)/ ((time[-1] - time[0]) / (365.25 * 24 * 3600))
         mean_accu = mean_accu-subl
         time_evap = time
     
-    # Negative precipitation cannot be taken into account
-    # set prec_snow_threshold (in m day-1 snow equivalent)
-    
     surf_temp_mean = np.nanmean(surf_temp)
-    
+
     if precipd18O is None:
        precipd18O = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
     if precipdD is None:
        precipdD = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
+
     # =======================================================================================
     # STEP 1 ACCUMULATION in mass
     # reverse time axis for computing cumsum of depth from present
     # =======================================================================================
-    
+
     if len(rho_surface) > 1:
-        #depth_raw = np.cumsum(np.flip(prec*(rho_surface/np.mean(rho_surface)))) / 997
         depth_raw_snow_uncompacted = np.cumsum(np.flip(precip_amount/rho_surface)) # kg/m2 * (m3/kg) = m ,in units of meter of snow uncompacted
         rho_raw = np.flip(rho_surface)
     
     elif len(rho_surface) == 1:
-        #depth_raw = np.cumsum(np.flip(prec)) / 997  # converted to m of we equivalent
         depth_raw_snow_uncompacted = np.cumsum(np.flip(precip_amount/rho_surface[0]))
         rho_raw = np.full(len(precip_amount),rho_surface[0])
         
@@ -121,27 +112,8 @@ def Virtual_Firn_Core_generator_1D(time,
     time_raw = np.flip(time)
     d18O_raw = np.flip(precipd18O)
     dD_raw = np.flip(precipdD)
-    #res is the final working resolution
-    # while we are dealing with uncompacted snow, we should use the same resolution
-    # (even though this will be finer than the final resolution especially for the bottom layers)
 
-    #Computation of output depth grid:
-    if depth_comput is None:
-        depth_max = (np.sum(precip_amount) / np.mean(rho_surface) * 997) / 1000  # total amount of snow in m
-        res = 1e-2  # 1cm of snow for final core resolution
-        depth_comput = np.arange(0, depth_max, res)
-
-    res = np.diff(depth_comput)[0] # la même chose mais plus facile à lire
-
-    depth_snow_uncompacted = np.arange(0,np.nanmax(depth_raw_snow_uncompacted), res)
-
-    if thinning_profil is None:
-        # Thinning is None => Thinning = 1 => No thinning
-        thinning_profil = pd.DataFrame({
-            "depth": depth_comput,
-            "thinning": np.ones(len(depth_comput)),
-            "temperature": np.zeros(len(depth_comput))
-        })
+    depth_snow_uncompacted = np.arange(0,np.nanmax(depth_raw_snow_uncompacted), res_output)
 
     # =======================================================================================
     # STEP 2 INTERPOLATION (mass conservation)
@@ -149,7 +121,7 @@ def Virtual_Firn_Core_generator_1D(time,
     
     mask_prec = ~np.isnan(d18O_raw)
     
-    depthhires = np.arange(0, max(depth_snow_uncompacted), res / 10)
+    depthhires = np.arange(0, max(depth_snow_uncompacted), res_output / 10)
     
     # depthbins = np.concatenate([depth,np.array([np.infty])])
     depthbins = depth_snow_uncompacted
@@ -171,7 +143,7 @@ def Virtual_Firn_Core_generator_1D(time,
     rho = scipy.stats.binned_statistic(depthhires, rho_hires, bins=depthbins)[0]
     
     depth = depthbins[:-1]
-    # now depth_interp is an _equidistant_ depth in _uncompacted snow_ at resolution @res
+    # now depth_interp is an _equidistant_ depth in _uncompacted snow_ at resolution @res_output
     
     # cleaning
     mask_nan = ~np.isnan(d18O)
@@ -180,13 +152,13 @@ def Virtual_Firn_Core_generator_1D(time,
     time = time[mask_nan]
     depth = depth[mask_nan]
     rho = rho[mask_nan]
-    
+
     # =======================================================================================
     # STEP 3.1 POST DEPOSITION: mixing layer
     # =======================================================================================
     
     if mixing_scale_m > 0:
-        mixing_scale = int(mixing_scale_m / res)  # convert mixing scale to unitless
+        mixing_scale = int(mixing_scale_m / res_output)  # convert mixing scale to unitless
     
         d18O = utils.moving_average_nan(d18O, mixing_scale)
         dD = utils.moving_average_nan(dD, mixing_scale)
@@ -198,39 +170,33 @@ def Virtual_Firn_Core_generator_1D(time,
     if evap_flux is not None:
         d18O, dD, rho = src.snow_physic.sublimation_metamorphism(d18O, dD, rho, depth, time_evap, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=False)
 
-
-    #We correct the density from the changes du to sublimation:
-    rho_surf_mean = np.nanmean(rho)
-
-    # NOW WE WILL HOMOGENIZE THE INITIAL INPUT IN DENSITY
-    # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
-    # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
-    # in future work, a densification model with varying surface conditions could be implemented :+1:
-
-    depthwe = np.cumsum(np.full(len(rho), res) * rho) / 997.
-
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise
     #stratigraphic noise is a surface process should be applied on uncompacted profile
     # =======================================================================================
     
     if noise_level > 0:
-        d18O = physics.stratigraphic_noise(d18O, noise_scale, noise_level, res)
+        d18O = physics.stratigraphic_noise(d18O, noise_scale, noise_level, res_output)
         #should also apply to dD?
         # -> shouldnt we also couple it (because we are mixing snow grains with d18O and dD moving together)
         # if we couple it-> no stratigraphic noise for d-excess (?)
-        dD = physics.stratigraphic_noise(dD, noise_scale, noise_level, res)
+        dD = physics.stratigraphic_noise(dD, noise_scale, noise_level, res_output)
 
     # =======================================================================================
-    # STEP 4 densification (+"interpolation" to even snow depth)
+    # STEP 4 densification
     # =======================================================================================
-    
-     # water equivalent depth in meters
-    # np.full(len(rho_interp),res) is equal to diff(depht_interp) but with the right length
-    # and this guy doesn't need to be in equidistant depth anymore
-    # on the same index world as d18O
 
-    time, depth, d18O, dD, rho = physics.densification(time,
+
+    # NOW WE WILL HOMOGENIZE THE INITIAL INPUT IN DENSITY
+    # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
+    # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
+    # in future work, a densification model with varying surface conditions could be implemented :+1:
+
+    rho_surf_mean = np.nanmean(rho)
+    depthwe = np.cumsum(np.full(len(rho), res_output) * rho) / 997.
+
+    if rho_profil is not False:
+        time, depth, d18O, dD, rho = physics.densification(time,
                                                        depthwe,
                                                        d18O,
                                                        dD,
@@ -241,19 +207,33 @@ def Virtual_Firn_Core_generator_1D(time,
                                                        surf_temp_mean,
                                                        mean_accu,
                                                        param_logaccu,
-                                                       res)
+                                                       res_output)
     
     # =======================================================================================
-    # STEP 6 thinning
+    # STEP 5 thinning
     # =======================================================================================
 
-    time, depth, d18O, dD, rho, thinning, borehole_temperature = physics.thinning(time,
+    if thinning_profil is None:
+        # # Thinning is None => Thinning = 1 => No thinning
+        # thinning_profil = pd.DataFrame({
+        #     "depth": depth,
+        #     "thinning": np.ones(len(depth)),
+        #     "temperature": np.zeros(len(depth))
+        # })
+        thinning = np.ones(len(depth))
+        borehole_temperature = np.zeros(len(depth))
+
+    else:
+
+        time, depth, d18O, dD, rho, thinning, borehole_temperature = physics.thinning(time,
                                                                                   depth,
                                                                                   d18O,
                                                                                   dD,
                                                                                   rho,
                                                                                   thinning_profil,
                                                                                   surf_temp_mean)
+
+
     
     # =======================================================================================
     # STEP 5 diffusion
@@ -273,10 +253,10 @@ def Virtual_Firn_Core_generator_1D(time,
 
         d18O = physics.Diffuse_record_1D(d18O,
                                               sigma18 / 100, # sigma/100 because sigma is in centimeters
-                                              res)
+                                              res_output)
         dD = physics.Diffuse_record_1D(dD,
                                             sigmaD / 100, # sigma/100 because sigma is in centimeters
-                                            res)
+                                            res_output)
     
     # ===================================================================================================================================
     # Fill output arrays:
@@ -287,31 +267,21 @@ def Virtual_Firn_Core_generator_1D(time,
     
     #depth_even = depth_comput
 
-    d18O_nan = np.full(depth_comput.shape,np.nan)
-    d18O_nan[:len(depth)] = d18O[:len(depth_comput)]
+    d18O_nan = np.full(depth.shape,np.nan)
+    d18O_nan[:len(depth)] = d18O[:len(depth)]
     d18O = d18O_nan
     
-    dD_nan = np.full(depth_comput.shape,np.nan)
-    dD_nan[:len(depth)] = dD[:len(depth_comput)]
+    dD_nan = np.full(depth.shape,np.nan)
+    dD_nan[:len(depth)] = dD[:len(depth)]
     dD = dD_nan
     
-    time_nan = np.full(depth_comput.shape,np.nan)
-    time_nan[:len(depth)] = time[:len(depth_comput)]
+    time_nan = np.full(depth.shape,np.nan)
+    time_nan[:len(depth)] = time[:len(depth)]
     time = time_nan
     
-    rho_nan = np.full(depth_comput.shape,np.nan)
-    rho_nan[:len(depth)] = rho[:len(depth_comput)]
+    rho_nan = np.full(depth.shape,np.nan)
+    rho_nan[:len(depth)] = rho[:len(depth)]
     rho = rho_nan
-    
-    # sigma18_nan = np.full(depth_comput.shape,np.nan)
-    # sigma18_nan[:len(depth)] = sigma18[:len(depth_comput)]
-    # sigma18 = sigma18_nan
-    #
-    # sigmaD_nan = np.full(depth_comput.shape,np.nan)
-    # sigmaD_nan[:len(depth)] = sigmaD[:len(depth_comput)]
-    # sigmaD = sigmaD_nan
-    
-    depth = depth_comput
     
     # ===================================================================================================================================
     

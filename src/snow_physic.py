@@ -860,34 +860,19 @@ def densification(time,
             print('HL')
             depth_snow, rho = DensityHL_we(depthwe, rho_surf_mean, surf_temp_mean,
                                                    mean_accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
-        elif rho_profil_model == 'Snowpack':
+        elif rho_profil_model == 'SP':
 
             snowpack_init = snow_pack.init_logaccu(surf_temp_mean, param_logaccu)
 
             depth_snow, rho = Density_from_Snowpack(depthwe, surf_temp_mean - 273.15, snowpack_init,
                                                             rho_surf_mean)
 
-        # depth_snow output from the models is not equidistant
-        # now make it equidistant
-
-        depth_bins = np.arange(0, np.nanmax(depth_snow) + res,
-                               res)  # * rho_anomaly # now we are in 1mm resolution in SNOW
-        # TODO: A verifier l'impact de l'anomaie de densité intoduite.
-
-        # we now regroup the array according to snow depth in an even grid
-        # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
-
-        # d18O_even = scipy.stats.binned_statistic(depth_snow, d18O_interp, bins=depth_bins)[0]
-        # dD_even = scipy.stats.binned_statistic(depth_snow, dD_interp, bins=depth_bins)[0]
-        # time_even = scipy.stats.binned_statistic(depth_snow, time_interp, bins=depth_bins)[0]
-        # rho_even = scipy.stats.binned_statistic(depth_snow, rhod, bins=depth_bins)[0]
-
-        # depth_even = depth_bins[
-        #    :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
-
-    else:  # we apply a polynomial model of densification
+    elif rho_profil is not None :  # we apply a polynomial model of densification
         rho_profil[-1] = rho_surf_mean
         depth_snow, rhod = Density_from_rho_poly(depthwe, rho_profil)
+
+    # we now regroup the array according to snow depth calculated from res_output
+    # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
 
     depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
 
