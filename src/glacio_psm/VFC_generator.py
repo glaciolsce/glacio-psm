@@ -3,11 +3,11 @@ import scipy.interpolate
 import scipy.stats
 import pandas as pd
 
-import src.snow_physic
-import src.utils.utils as utils
-import src.snow_physic as physics
-import src.init_snowpack as snow_pack
-import src.isotopes as isotopes
+from glacio_psm.snow_physic import sublimation_metamorphism
+import glacio_psm.utils.utils as utils
+import glacio_psm.snow_physic as physics
+import glacio_psm.init_snowpack as snow_pack
+import glacio_psm.isotopes as isotopes
 
 #TODO: default value pour sp et depth_comput
 def Virtual_Firn_Core_generator_1D(time,
@@ -168,7 +168,7 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
 
     if evap_flux is not None:
-        d18O, dD, rho = src.snow_physic.sublimation_metamorphism(d18O, dD, rho, depth, time_evap, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=False)
+        d18O, dD, rho = sublimation_metamorphism(d18O, dD, rho, depth, time_evap, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=False)
 
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise

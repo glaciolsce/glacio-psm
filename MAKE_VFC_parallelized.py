@@ -1,6 +1,6 @@
 import xarray as xr
 import numpy as np
-from src import VFC_generator
+from glacio_psm import VFC_generator
 from data import extract_LMDZiso
 import scipy.stats
 import matplotlib.pyplot as plt
@@ -223,7 +223,7 @@ time = time_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
 d18O = d18O_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
 d18O_diff = d18O_diff_out.sel(lon = LON, lat = LAT, method="nearest").values.squeeze()
 
-from src.utils import utils
+from glacio_psm.utils import utils
 time = utils.convert_to_datetime_vectorize(time)
 time = utils.convert_to_decimalyear_vectorize(time)
 

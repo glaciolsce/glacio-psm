@@ -1,8 +1,8 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from src import VFC_generator
+from glacio_psm import VFC_generator
 import pandas as pd
-from src.utils import utils
+from glacio_psm.utils import utils
 
 #===========================================
 

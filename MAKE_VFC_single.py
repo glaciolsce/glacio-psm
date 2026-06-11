@@ -1,6 +1,6 @@
 import xarray as xr
 import numpy as np
-from src import VFC_generator
+from glacio_psm import VFC_generator
 import matplotlib.pyplot as plt
 import datetime as dt
 import time as tm

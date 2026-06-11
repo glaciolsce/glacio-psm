@@ -7,7 +7,7 @@ import cartopy.crs as ccrs
 import matplotlib.colors as mpcolor
 
 import data.extract_LMDZiso
-from src.utils import Projection_lib as pj_lib
+from glacio_psm.utils import Projection_lib as pj_lib
 
 #===============================================================
 # load data
