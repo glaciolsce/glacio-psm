@@ -1,9 +1,8 @@
 import numpy as np
 # from fontTools.misc.cython import returns
-import src.init_snowpack as snow_pack
+import glacio_psm.init_snowpack as snow_pack
 import scipy
-import src.isotopes
-# from src.utils.resampling import d18O, dD
+from glacio_psm import isotopes
 
 
 def Diffusionlength_1D(depth, rho, temp, sp, accu):
@@ -767,8 +766,8 @@ def sublimation_metamorphism(d18O,
                              evap_flux,
                              metamorphism=True):
     # we go through the timeloop in isotopic ratios
-    R_18O = src.isotopes.delta_to_R(d18O, '18O')
-    R_D = src.isotopes.delta_to_R(dD, 'D')
+    R_18O = isotopes.delta_to_R(d18O, '18O')
+    R_D = isotopes.delta_to_R(dD, 'D')
 
     dt = np.diff(time_evap)[0]
     res = np.mean(np.diff(depth))
@@ -836,8 +835,8 @@ def sublimation_metamorphism(d18O,
 
         # post timeloop
         # revert back to delta values... if you prefer this
-        d18O = src.isotopes.R_to_delta(R_18O, '18O')
-        dD = src.isotopes.R_to_delta(R_D, 'D')
+        d18O = isotopes.R_to_delta(R_18O, '18O')
+        dD = isotopes.R_to_delta(R_D, 'D')
 
     return d18O, dD, rho
 

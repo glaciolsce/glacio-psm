@@ -16,6 +16,29 @@ Case study using isotopes composition outputs of isotopic-enabled GCM (Global Cl
 - Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023)  
 - Tcheng et al., preprint (https://doi.org/10.5194/egusphere-2025-2863)  
 
+# Installation
+
+> [!tip] Use virtual environment
+> Before going further, make sure you have an active virtual enviroment.
+> Python environments ensure the dependency conflicts don't occur.
+> Use `python -m venv my_venv && source my_venv/bin/activate` or tools like [uv](https://docs.astral.sh/uv/getting-started/)
+> to create your environment.
+
+## For pure usage
+
+```sh
+pip install git+https://gitlab.in2p3.fr/ipsl/lsce/glaccios/glacio-psm.git
+```
+
+## For development
+
+```sh
+git clone git@gitlab.in2p3.fr:ipsl/lsce/glaccios/glacio-psm.git
+cd glacio-psm/
+pip install -e . 
+```
+
+Installation with the `-e` flag will automatically reflect any change you make to the `glacio-psm/` source code.
 
 # Main scripts
 
