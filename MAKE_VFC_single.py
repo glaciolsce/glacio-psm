@@ -1,12 +1,10 @@
 import xarray as xr
 import numpy as np
 from src import VFC_generator
-from data import extract_LMDZiso
-import scipy.stats
 import matplotlib.pyplot as plt
 import datetime as dt
-import pickle
 import time as tm
+import pandas as pd
 
 def delta_from_q(iso, qiso, qtot):
     Rsmow = {'18O': 2005.2e-6, 'D': 155.76e-6}
@@ -36,11 +34,7 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 #===============================================================
 # load data
 #===============================================================
-path = '../data/'
-outputs = '../'
-extract_LMDZiso.extract_and_save(path, outputs)
-
-#path = 'C:/Users/cleroy/PycharmProjects/glacio-psm/data/'
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -48,39 +42,21 @@ sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
 prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
 temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
-#
-#
-#
-#     with open(path + 'prec_LMDZ', 'rb') as fichier:
-#         # precipitation amount in kg.m2.day-1
-#         prec_LMDZ = pickle.load(fichier)
-#     with open(path + 'sp_LMDZ', 'rb') as fichier:
-#         # mean surface pressure in hPa
-#         sp_LMDZ = pickle.load(fichier)
-#     with open(path + 'temp_LMDZ', 'rb') as fichier:
-#         # mean daily surface temperature in Kelvin
-#         temp_LMDZ = pickle.load(fichier)
-#     with open(path + 'precipd18_LMDZ', 'rb') as fichier:
-#         # mean isotopique composition of precipitation in per mil
-#         precipd18_LMDZ = pickle.load(fichier)
-#     with open(path + 'precipdD_LMDZ', 'rb') as fichier:
-#         # mean isotopique composition of precipitation in per mil
-#         precipdD_LMDZ = pickle.load(fichier)
-#     with open(path + 'mask_ocean_LMDZ', 'rb') as fichier:
-#         # boolean mask for Antarctique definition
-#         mask_ocean_LMDZ = pickle.load(fichier)
-#     with open(path + 'elevation', 'rb') as fichier:
-#         # high resolution elevation measurements in meters
-#         elevation = pickle.load(fichier)
-# #     # TODO : message d'erreur
-# else:
-#     raise ValueError("data not found: see zenodo for LMDZ_iso_outputs : (https://zenodo.org/records/17779965) AND Pangea for topography (https://doi.pangaea.de/10.1594/PANGAEA.741917) ")
+evap_DC = pd.read_csv(path +'lmdz_DC2.csv')
+evap_DC["time_counter"] = pd.to_datetime(evap_DC["time_counter"])
+evap_DC = evap_DC.set_index("time_counter")
+evap_DC = evap_DC['evap']
 
 #===========================================
 # selecting grid point:
-LON = [123.3]
-LAT = [-75.1]
+LON = [123.3 ]
+LAT = [-75.1 ]
 NAME = ['DC']
+
+# LON = [0.1]
+# LAT = [-75.0 ]
+# NAME = ['EDML']
+
 prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
 temp_LMDZ = temp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
@@ -89,7 +65,7 @@ precipdD_LMDZ = prec_dD.sel(lon = LON, lat = LAT, method="nearest")
 #========================================================================================================================
 
 time_LMDZ = prec_LMDZ.time.values
-time = time_LMDZ.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
+time_in = time_LMDZ.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
 
 #=====================================================================================================================
 # delete unused dimensions
@@ -105,27 +81,39 @@ prec = prec.values
 precipd18O = precipd18O.values
 precipdD = precipdD.values
 sp = sp.values
-rho = [400.] #ou un polynome
 
-# rho = rho*np.ones(len(time))
-# rho = np.random.uniform(350, 450, len(time))
-
-
-depth_max = (np.sum(prec) / np.mean(rho) * 997) /1000 #total amount of snow in m
-res = 1e-3 #snow resolution for calculation of the VFC (m)
-depth_comput = np.arange(0, depth_max, res) #computation grid for VFC (mètre)
-
-#define stratigraphic noise:
-noise_level = 0
-noise_scale = 0
+evap_DC = evap_DC.values*2*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 #===============================================================================
 #VFC
 #===============================================================================
 start_time = tm.time()
 
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput)
+# depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
+#     time, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput)
+
+depth, time, d18O, dD, rho = (
+    VFC_generator.Virtual_Firn_Core_generator_1D(
+    time_in,
+    temp,
+    prec,
+    # precipd18O=precipd18O,
+    # precipdD=precipdD,
+    res_output = 0.01,
+    sp=sp,
+    rho_profil=False))
+
+depth_diff, time, d18O_diff, dD_diff, rho = (
+    VFC_generator.Virtual_Firn_Core_generator_1D(
+    time_in,
+    temp,
+    prec,
+    # precipd18O=precipd18O,
+    # precipdD=precipdD,
+    res_output = 0.01,
+    sp=sp,
+    rho_profil=False,
+    diffusion=True))
 
 end_time = tm.time()
 
@@ -156,7 +144,7 @@ print(f"Temps écoulé : {elapsed_time} secondes")
 plt.figure(1)
 plt.title('isotopic signal vs Depth')
 plt.plot(depth, d18O, label='interm. + compaction')
-plt.plot(depth, d18O_diff, label='interm. + compaction + diffusion')
+plt.plot(depth_diff, d18O_diff, label='interm. + compaction + diffusion')
 plt.xlabel('depth(m)')
 plt.ylabel('d18 (per mil)')
 plt.legend()
