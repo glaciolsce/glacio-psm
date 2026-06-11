@@ -1,0 +1,13 @@
+[project]
+name = "glacio-psm"
+version = "0.1.0"
+description = "Virtual Firn Cores (VFC) model of ice cores using isotopic atmoshperic inputs"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "h5netcdf>=1.8.1",
+    "h5py>=3.16.0",
+    "nitime>=0.12.1",
+    "scipy>=1.15.3",
+    "xarray>=2024.7.0",
+]
