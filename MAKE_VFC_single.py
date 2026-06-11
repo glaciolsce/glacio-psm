@@ -82,6 +82,7 @@ precipd18O = precipd18O.values
 precipdD = precipdD.values
 sp = sp.values
 
+
 evap_DC = evap_DC.values*2*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 #===============================================================================
