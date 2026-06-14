@@ -3,11 +3,13 @@ import scipy.interpolate
 import scipy.stats
 import pandas as pd
 
-from glacio_psm.snow_physic import sublimation_metamorphism
 import glacio_psm.utils.utils as utils
-import glacio_psm.snow_physic as physics
 import glacio_psm.init_snowpack as snow_pack
-import glacio_psm.isotopes as isotopes
+import glacio_psm.diffusion_lengths as dl
+import glacio_psm.modules as mod
+import glacio_psm.surface_module as surfmod
+
+from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
 
 #TODO: default value pour sp et depth_comput
 def Virtual_Firn_Core_generator_1D(time,
@@ -50,6 +52,7 @@ def Virtual_Firn_Core_generator_1D(time,
     :param rho_profil_model: string: 'HL' (Heron-Langway) or 'SP' (SNOWPACK)
 
     """
+    print('!!! updated version')
 
     # =======================================================================================
     #STEP 0: preparation | initialisation
@@ -92,6 +95,7 @@ def Virtual_Firn_Core_generator_1D(time,
 
     if precipd18O is None:
        precipd18O = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
+    
     if precipdD is None:
        precipdD = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
 
@@ -168,7 +172,7 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
 
     if evap_flux is not None:
-        d18O, dD, rho = sublimation_metamorphism(d18O, dD, rho, depth, time_evap, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=False)
+        d18O, dD, rho = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time_evap, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=False)
 
     #=======================================================================================
     # STEP 3.4 POST DEPOSITION: stratigraphic noise
@@ -176,11 +180,11 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
     
     if noise_level > 0:
-        d18O = physics.stratigraphic_noise(d18O, noise_scale, noise_level, res_output)
+        d18O = mod.stratigraphic_noise(d18O, noise_scale, noise_level, res_output)
         #should also apply to dD?
         # -> shouldnt we also couple it (because we are mixing snow grains with d18O and dD moving together)
         # if we couple it-> no stratigraphic noise for d-excess (?)
-        dD = physics.stratigraphic_noise(dD, noise_scale, noise_level, res_output)
+        dD = mod.stratigraphic_noise(dD, noise_scale, noise_level, res_output)
 
     # =======================================================================================
     # STEP 4 densification
@@ -196,7 +200,7 @@ def Virtual_Firn_Core_generator_1D(time,
     depthwe = np.cumsum(np.full(len(rho), res_output) * rho) / 997.
 
     if rho_profil is not False:
-        time, depth, d18O, dD, rho = physics.densification(time,
+        time, depth, d18O, dD, rho = mod.densification(time,
                                                        depthwe,
                                                        d18O,
                                                        dD,
@@ -221,11 +225,11 @@ def Virtual_Firn_Core_generator_1D(time,
         #     "temperature": np.zeros(len(depth))
         # })
         thinning = np.ones(len(depth))
-        borehole_temperature = np.zeros(len(depth))
+        borehole_temperature = np.full(np.shape(thinning),surf_temp_mean)
 
     else:
 
-        time, depth, d18O, dD, rho, thinning, borehole_temperature = physics.thinning(time,
+        time, depth, d18O, dD, rho, thinning, borehole_temperature = mod.thinning(time,
                                                                                   depth,
                                                                                   d18O,
                                                                                   dD,
@@ -242,7 +246,7 @@ def Virtual_Firn_Core_generator_1D(time,
     if diffusion is not None:
 
         #diffusion length:
-        sigma18, sigmaD = physics.diffusion_length(depth,
+        sigma18, sigmaD = mod.diffusion_length(depth,
                                                    time,
                                                    rho,
                                                    surf_temp_mean,
@@ -251,12 +255,9 @@ def Virtual_Firn_Core_generator_1D(time,
                                                    thinning,
                                                    borehole_temperature)
 
-        d18O = physics.Diffuse_record_1D(d18O,
-                                              sigma18 / 100, # sigma/100 because sigma is in centimeters
-                                              res_output)
-        dD = physics.Diffuse_record_1D(dD,
-                                            sigmaD / 100, # sigma/100 because sigma is in centimeters
-                                            res_output)
+        d18O = Diffuse_record_1D(d18O,sigma18/res_output)
+        
+        dD = Diffuse_record_1D(dD,sigmaD/res_output)
     
     # ===================================================================================================================================
     # Fill output arrays:

@@ -6,18 +6,7 @@ import datetime as dt
 import time as tm
 import pandas as pd
 
-def delta_from_q(iso, qiso, qtot):
-    Rsmow = {'18O': 2005.2e-6, 'D': 155.76e-6}
-    """
-    return delta for isotope "iso"
-    :param iso: string, '18O' or 'D'
-    :param qiso: array, in kg kg-1 or kg m-2
-    :param qtot: array, in kg kg-1 or kg m-2
-    :return: delta, unity
-    """
-    Riso = qiso / qtot
-    delta = (Riso / Rsmow[iso] - 1.) * 1000.
-    return delta
+print('Hello world')
 
 def convert_to_datetime(timestamp_dates):
     res = dt.datetime(1900, 1, 1)
@@ -34,7 +23,8 @@ fonction_convert_to_datetime = np.vectorize(convert_to_datetime)
 #===============================================================
 # load data
 #===============================================================
-path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+#path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')

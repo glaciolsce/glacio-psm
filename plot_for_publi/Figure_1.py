@@ -89,8 +89,8 @@ def logsmooth_python(psd, f, dflog=0.005):
     return psd_smooth
 
 #===================================================================
-
-path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+#path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -275,6 +275,8 @@ y = d18O
 
 NW_range = [2]
 
+#pd.DataFrame(y,index=x).to_csv('1a.csv')
+
 for i in NW_range:
 
     print(i)
@@ -292,7 +294,7 @@ for i in NW_range:
     ax.set_ylabel('δ¹⁸O (per mil)')
     ax.set_ylim([-70, -42])
     ax.set_xlim([0, 3])
-    ax.legend()
+    #ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
@@ -338,6 +340,9 @@ depth, time, d18O, dD, rho = (
 x = depth
 y = d18O
 
+#pd.DataFrame(y,index=x).to_csv('1b.csv')
+
+
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
@@ -354,7 +359,7 @@ for i in NW_range:
     ax.set_ylabel('δ¹⁸O (per mil)')
     ax.set_ylim([-70, -42])
     ax.set_xlim([0, 3])
-    ax.legend()
+    #ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
@@ -408,6 +413,9 @@ depth, time, d18O, dD, rho = (
 x = depth
 y = d18O
 
+#pd.DataFrame(y,index=x).to_csv('1c.csv')
+
+
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
@@ -424,7 +432,7 @@ for i in NW_range:
     ax.set_ylabel('δ¹⁸O (per mil)')
     ax.set_ylim([-70, -42])
     ax.set_xlim([0, 3])
-    ax.legend()
+    #ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
@@ -475,6 +483,9 @@ depth, time, d18O, dD, rho = (
 x = depth
 y = d18O
 
+#pd.DataFrame(y,index=x).to_csv('1d.csv')
+
+
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
@@ -491,7 +502,7 @@ for i in NW_range:
     ax.set_ylabel('δ¹⁸O (per mil)')
     ax.set_ylim([-70, -42])
     ax.set_xlim([0, 3])
-    ax.legend()
+    #ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
@@ -543,6 +554,9 @@ depth, time, d18O, dD, rho = (
 x = depth
 y = d18O
 
+#pd.DataFrame(y,index=x).to_csv('1e.csv')
+
+
 for i in NW_range:
 
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
@@ -559,7 +573,7 @@ for i in NW_range:
     ax.set_ylabel('δ¹⁸O (per mil)')
     ax.set_ylim([-70, -42])
     ax.set_xlim([0, 3])
-    ax.legend()
+    #ax.legend()
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
