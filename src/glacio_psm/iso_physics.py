@@ -55,11 +55,11 @@ def Diff_ratio_air(model, iso):
 
     if model == 'Merlivat':  # From Merlivat 1978
         if iso == '18':
-            diff_ratio = 0.9755 # = 1/1.0285 in Barkan
+            diff_ratio = 0.9723 # = 1/1.0285 in Barkan
         if iso == '17':
-            diff_ratio = (0.9755)**(0.5185) # Barkan and Luz kinetic coefficients
+            diff_ratio = (0.9723)**(0.5185) # Barkan and Luz kinetic coefficients
         if iso == 'D':
-            diff_ratio = 0.9723
+            diff_ratio = 0.9755
             
     if model == 'Cappa':  # as used in Cappa 2003
         if iso == '18':
