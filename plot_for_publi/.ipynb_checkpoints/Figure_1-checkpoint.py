@@ -394,7 +394,7 @@ for i in NW_range:
                 bbox_inches='tight')
 
 # # #============================================================================
-# # #stratigraphic noise + sublimation + metamorphism
+# # # stratigraphic noise + sublimation + metamorphism
 # # #============================================================================
 # #todo un FVC_generator uniquement pour ajouter un metamorphism simulé
 print("stratigraphic noise + sublimation + metamorphism")
@@ -416,7 +416,7 @@ depth, time, d18O, dD, rho = (
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
-    metamorphism = True,
+    metamorphism = 'dailycycle',
     compute_meta_temperature = 'analytic'))
 
 x = depth

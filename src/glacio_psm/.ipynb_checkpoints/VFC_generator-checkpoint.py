@@ -54,8 +54,6 @@ def Virtual_Firn_Core_generator_1D(time,
     :param rho_profil_model: string: 'HL' (Heron-Langway) or 'SP' (SNOWPACK)
 
     """
-    print('!!! runing updated version :)')
-
     # =======================================================================================
     #STEP 0: preparation | initialisation
     # =======================================================================================
@@ -99,7 +97,7 @@ def Virtual_Firn_Core_generator_1D(time,
        precipd18O = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
     
     if precipdD is None:
-       precipdD = -0.78*precipd18O-28
+       precipdD = (8-0.78)*precipd18O-28
 
     # =======================================================================================
     # STEP 1 ACCUMULATION in mass
@@ -126,8 +124,9 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
     
     mask_prec = ~np.isnan(d18O_raw)
-    
-    depthhires = np.arange(0, max(depth_snow_uncompacted), res / 10)
+
+    osp = 1e-4 # oversampling at 0.1mm
+    depthhires = np.arange(0, max(depth_snow_uncompacted), osp)
     
     # depthbins = np.concatenate([depth,np.array([np.infty])])
     depthbins = depth_snow_uncompacted

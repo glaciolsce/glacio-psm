@@ -331,8 +331,8 @@ def sublimation_metamorphism(d18O,
 
 
     ## TIMELOOP
-    #for i in range(minind, len(time)):
-    for i in tqdm(range(minind,len(time))):
+    for i in range(minind, len(time)):
+    #for i in tqdm(range(minind,len(time))):
         surfindi = surfind[i]
 
         ### !!! DAILY TEMPERATURE PROFILE !!!
