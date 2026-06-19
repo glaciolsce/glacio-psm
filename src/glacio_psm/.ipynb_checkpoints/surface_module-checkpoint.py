@@ -261,11 +261,12 @@ def sublimation_metamorphism(d18O,
                              depth_raw_snow_uncompacted,
                              evap_flux,
                              metamorphism=True,
-                            compute_temperature = 'analytic'):
+                            compute_temperature = 'analytic',
+                             Tamplitude_daily = 7.5): # +-7.5K for the daily cycle at Dome C in summer
     
     # we go through the timeloop in isotopic ratios
-    R_18O = isotopes.delta_to_R(d18O, '18')
-    R_D = isotopes.delta_to_R(dD, 'D')
+    R18O = isotopes.delta_to_R(d18O, '18')
+    RD = isotopes.delta_to_R(dD, 'D')
 
     dt = np.diff(time)[0]
     res = np.mean(np.diff(depth))
@@ -283,16 +284,16 @@ def sublimation_metamorphism(d18O,
     #TODO: Calonne et al., 2014 thermal diffusivity of snow
     D = 20 / 3600 / 24 / 365.25  # 20m2/year thermal diffusivity IN SNOW DEPTH EQUIVALENT in seconds
     Tanalytic = get_tanalytic(tsurf, dt, D) #dt  en sec.
-    #phi0 = 0 no need for phasing here
 
-    meta_window = 2.  # start with 30 centimeters
+    meta_window = 2.  # start with 2 meters
     meta_depth_array = np.arange(0, meta_window, res)
     meta_depth_e = int(np.ceil(meta_window / res))
 
     # amplitudes of the daily cycle
-    
-    if metamorphism =='dailycycle':
-        amplitudes = np.array([0,7.5,0,-7.5])
+    # dt = 1 day = 24*3600 s is the only use case where the daily cycle make in 4 steps
+    # makes sense
+    if dt == 24*3600 and metamorphism =='dailycycle':
+        amplitudes = np.array([0,1,0,-1])*Tamplitude_daily
     else:
         amplitudes = np.array([0])
         
@@ -303,12 +304,23 @@ def sublimation_metamorphism(d18O,
 
     # sublimation depth
 
-    subl_depth = 4e-2  # 5 centimeters
+    subl_depth = 3e-2  # 5 centimeters
     subl_window = 5 * subl_depth
 
     subl_depth_array = np.arange(0, subl_window, res)
     weight = sublimation_profile(subl_depth_array, subl_depth, sublprofile='exponential')
     subl_depth_e = int(np.ceil(subl_window / res))
+
+    # surface window depth
+
+    surf_window_m = .30 # a window to extract top 30cm of uncompacted snow
+    surf_window_e = int(np.ceil(surf_window_m/ res))
+    surf_depth = depth[:surf_window_e]
+    
+    #2d view
+    R18O_array = np.full((len(time),surf_window_e),np.nan)
+    RD_array = np.full((len(time),surf_window_e),np.nan)
+    rho_array = np.full((len(time),surf_window_e),np.nan)
 
     # temperature solver runs at centimeter resolution
     # initialization relative to temperature
@@ -354,8 +366,8 @@ def sublimation_metamorphism(d18O,
         if run_sublimation:
             sublsli = slice(surfindi, surfindi + subl_depth_e)
     
-            R18Oi = R_18O[sublsli]
-            RDi = R_D[sublsli]
+            R18Oi = R18O[sublsli]
+            RDi = RD[sublsli]
             rhoi = rho[sublsli]
     
             TEi = evap_flux[i] * weight
@@ -366,9 +378,9 @@ def sublimation_metamorphism(d18O,
                                                     alphamodel='Maj',
                                                     h=0.8)
     
-            R_18O[sublsli] = R18Oi
+            R18O[sublsli] = R18Oi
     
-            R_D[sublsli] = RDi
+            RD[sublsli] = RDi
     
             rho[sublsli] = rhoi
 
@@ -379,8 +391,8 @@ def sublimation_metamorphism(d18O,
 
             metasli = slice(surfindi, surfindi + meta_depth_e)
                 
-            R18Oi = R_18O[metasli]
-            RDi = R_D[metasli]
+            R18Oi = R18O[metasli]
+            RDi = RD[metasli]
             rhoi = rho[metasli]
     
             tprofilei = tprofilei0[:len(rhoi)]
@@ -400,11 +412,20 @@ def sublimation_metamorphism(d18O,
                                                                ndiff=1.,
                                                                alphamodel='Maj')
     
-            R_18O[metasli] = R18Oi
+            R18O[metasli] = R18Oi
     
-            R_D[metasli] = RDi
+            RD[metasli] = RDi
     
             rho[metasli] = rhoi
+
+        ### !!! Surface zone !!! ####
+        #now save the master array from surface to bottom
+    
+        surfsli = slice(surfindi,surfindi+surf_window_e)
+        L = len(R18O[surfsli])
+        R18O_array[i][:L] = np.array(R18O[surfsli])
+        RD_array[i][:L] = np.array(RD[surfsli])
+        rho_array[i][:L] = np.array(rho[surfsli])
 
     
     # post timeloop
@@ -412,11 +433,14 @@ def sublimation_metamorphism(d18O,
 
     if metamorphism == 'mockup':
         sigmameta = np.full(len(d18O),3e-2) # 2 centimeters
-        R_18O = Diffuse_record_1D(R_18O, sigmameta/res)
-        R_D = Diffuse_record_1D(R_D, sigmameta/res)
+        R18O = Diffuse_record_1D(R18O, sigmameta/res)
+        RD = Diffuse_record_1D(RD, sigmameta/res)
 
-    d18O = isotopes.R_to_delta(R_18O, '18')
-    dD = isotopes.R_to_delta(R_D, 'D')
+    d18O = isotopes.R_to_delta(R18O, '18')
+    dD = isotopes.R_to_delta(RD, 'D')
 
-    return d18O, dD, rho
+    d18O_array = isotopes.R_to_delta(R18O_array,'18')
+    dD_array = isotopes.R_to_delta(RD_array,'D')
+    
+    return d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array
     

@@ -4,9 +4,10 @@ import matplotlib.pyplot as plt
 
 # from fontTools.misc.cython import returns
 import glacio_psm.init_snowpack as snow_pack
+from glacio_psm.temperature import get_tanalytic
 from glacio_psm.density_profiles import DensityHL_we,Density_from_Snowpack,Density_from_rho_poly
 #from glacio_psm.diffusionlengths import Diffusionlength_OLD,Diffusionlength_ice_OLD
-from glacio_psm.diffusion_lengths import Diffusionlength_1D,Diffusionlength_ice
+from glacio_psm.diffusion_lengths import Diffusionlength_1D,Diffusionlength_1D_seasonal,Diffusionlength_ice
 
 ##################################
 # we defined all subroutines in separate files and dive right in with the modules
@@ -209,12 +210,13 @@ def diffusion_length_OLD(depth,
 def diffusion_length(depth,
                      depositiontime,
                      rho,
-                     surf_temp_mean,
+                     time,
+                     surf_temp,
                      mean_accu,
                      sp,
                      thinning,
                      borehole_temperature,
-                     ):
+                     diffusion):
 
     # je propose de retirer le ind firn et plutôt donner un critère en terme de densité
     # -
@@ -224,11 +226,20 @@ def diffusion_length(depth,
     # soit 806 kg/m3
     # par construction, le sigma18 firn atteint déjà une valeur plateau après la densité de 806kg/m3
     # pas besoin de mettre à la main sigma18_firn_bottom
+    surf_temp_mean = np.nanmean(surf_temp)
     
     sp = np.mean(sp)
-    sigma18_firn, sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
-
+    if diffusion == 'mean':
+        
+        sigma18_firn, sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
+    
+    elif diffusion == 'seasonal':
+        dt = time[1]-time[0]
+        Tanalytic = get_tanalytic(surf_temp,dt,20/365.25/24/3600)
+        sigma18_firn,sigmaD_firn = Diffusionlength_1D_seasonal(depth, rho, Tanalytic , sp, mean_accu)
+    
     # icediffusion
+    
     dt = np.abs(np.diff(depositiontime))
     dt = np.concatenate([[dt[0]], dt])
     

@@ -11,26 +11,30 @@ import glacio_psm.surface_module as surfmod
 
 from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
 
+import xarray as xr
+
 #TODO: default value pour sp et depth_comput
 def Virtual_Firn_Core_generator_1D(time,
                                    surf_temp,
                                    precip_amount,
                                    precipd18O = None,
                                    precipdD = None,
-                                   res = 0.01, # why call it "res_output" if its the working res?
+                                   rho_surface = None,
+                                   res = None, # why call it "res_output" if its the working res?
+                                   depth_output = None,
                                    noise_level= 0,
                                    noise_scale_m = 0,
+                                   mixing_scale_m = 0,
                                    diffusion=False,
                                    sp=650,
                                    rho_profil = False,
-                                   rho_surface = None,
-                                   domaine  = 'Ant',
-                                   thinning_profil = None,
-                                   mixing_scale_m = 0,
-                                   evap_flux = None,
                                    rho_profil_model = 'HL',
+                                   thinning_profil = None,
+                                   domaine  = 'Ant',
+                                   evap_flux = None,
                                    metamorphism=False,
-                                   compute_meta_temperature = 'analytic'
+                                   compute_meta_temperature = 'analytic',
+                                   output_format = 'vfc',
                                    ):
 
     #TODO: fichier parametrisation
@@ -98,6 +102,20 @@ def Virtual_Firn_Core_generator_1D(time,
     
     if precipdD is None:
        precipdD = (8-0.78)*precipd18O-28
+
+    if res is None and depth_output is None:
+        #print('no resolution specified, fall back to 1mm')
+        res = 1e-3
+        
+    elif depth_output is not None:
+        # for now depth_output is assumed to be an equidistant array
+        res = np.diff(depth_output)[0] # la même chose mais plus facile à lire
+    else:
+        #if only res is specified, vfc calculated at resolution res
+        # depth is the natural depth of the vfc
+        # if both res and depth_output are specified, res is ignored
+        # the VFC is computed at resolution of depth_output (assumed equidistant)
+        pass
 
     # =======================================================================================
     # STEP 1 ACCUMULATION in mass
@@ -169,7 +187,7 @@ def Virtual_Firn_Core_generator_1D(time,
         dD = utils.moving_average_nan(dD, mixing_scale)
 
     #=======================================================================================
-    # STEP 3.4 POST DEPOSITION: stratigraphic noise
+    # STEP 3.2 POST DEPOSITION: stratigraphic noise
     #stratigraphic noise is a surface process should be applied on uncompacted profile
     # =======================================================================================
     
@@ -181,10 +199,10 @@ def Virtual_Firn_Core_generator_1D(time,
         dD = mod.stratigraphic_noise(dD, noise_scale_m, noise_level, res)
 
     # =======================================================================================
-    # STEP 3.2a POST DEPOSITION: sublimation and metamorphism
+    # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
 
-    d18O, dD, rho = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=metamorphism,compute_temperature = compute_meta_temperature)
+    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=metamorphism,compute_temperature = compute_meta_temperature)
 
     # =======================================================================================
     # STEP 4 densification
@@ -249,15 +267,19 @@ def Virtual_Firn_Core_generator_1D(time,
         sigma18, sigmaD = mod.diffusion_length(depth,
                                                    depositiontime,
                                                    rho,
-                                                   surf_temp_mean,
+                                                   time,
+                                                   surf_temp,
                                                    mean_accu,
                                                    sp,
                                                    thinning,
-                                                   borehole_temperature)
+                                                   borehole_temperature,
+                                                   diffusion)
 
         d18O = Diffuse_record_1D(d18O,sigma18/res)
         
         dD = Diffuse_record_1D(dD,sigmaD/res)
+    else:
+        sigma18,sigmaD = np.full(len(d18O),np.nan),np.full(len(d18O),np.nan)
     
     # ===================================================================================================================================
         
@@ -267,27 +289,112 @@ def Virtual_Firn_Core_generator_1D(time,
     # if depth_comput is longer than the full depth (depth_even) then we fill the difference with nan
     # if it is shorter we just have to truncate it
     
-    #depth_even = depth_comput
-
-    d18O_nan = np.full(depth.shape,np.nan)
-    d18O_nan[:len(depth)] = d18O[:len(depth)]
-    d18O = d18O_nan
+    if depth_output is not None:
+        
+        # force the output to have the same length as depth_comput
+        # if len(depth_comput)<len(depth_even), cut even arrays and add nothing
+        # if len(depth_comput)>=len(depth_comput), add  
+        
+        cut,add = min(len(depth_output),len(depth)),max(0,len(depth_output)-len(depth))
+        depth = depth_output
+        
+        d18O = np.concatenate([d18O[:cut],[np.nan]*add])
+        dD = np.concatenate([dD[:cut],[np.nan]*add])
+        depositiontime = np.concatenate([depositiontime[:cut],[np.nan]*add])
+        rho = np.concatenate([rho[:cut],[np.nan]*add])
+        sigma18 = np.concatenate([sigma18[:cut],[np.nan]*add])
+        sigmaD = np.concatenate([sigmaD[:cut],[np.nan]*add])
     
-    dD_nan = np.full(depth.shape,np.nan)
-    dD_nan[:len(depth)] = dD[:len(depth)]
-    dD = dD_nan
-    
-    time_nan = np.full(depth.shape,np.nan)
-    time_nan[:len(depth)] = time[:len(depth)]
-    time = time_nan
-    
-    rho_nan = np.full(depth.shape,np.nan)
-    rho_nan[:len(depth)] = rho[:len(depth)]
-    rho = rho_nan
+    else:
+        pass
     
     # ===================================================================================================================================
+
+    if output_format == 'full':
+        return depth, depositiontime, d18O, dD, sigma18,sigmaD,rho,precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array
+    elif output_format == 'vfc':
+        return depth, depositiontime, d18O, dD, rho
+        
+
+def VFC_wrapper(date,
+               surf_temp,
+               precip_amount,
+               precipd18O = None,
+               precipdD = None,
+               rho_surface = None,
+               res = None, # why call it "res_output" if its the working res?
+               depth_output = None,
+               noise_level= 0,
+               noise_scale_m = 0,
+               mixing_scale_m = 0,
+               diffusion=False,
+               sp=650,
+               rho_profil = False,
+               rho_profil_model = 'HL',
+               thinning_profil = None,
+               domaine  = 'Ant',
+               evap_flux = None,
+               metamorphism=False,
+               compute_meta_temperature = 'analytic',
+               ):
+
+    # a wrapper function that takes Virtual_Firn_Core_generator_1D and packs the output and input inside a xarray
     
-    return depth, time, d18O, dD, rho
+    time  = date.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
+
+    # run virtual firn core generator with full output
+    output = Virtual_Firn_Core_generator_1D(time,
+                                   surf_temp,
+                                   precip_amount,
+                                   precipd18O = precipd18O,
+                                   precipdD = precipdD,
+                                   rho_surface = rho_surface,
+                                   res = res, # why call it "res_output" if its the working res?
+                                   depth_output = depth_output,
+                                   noise_level= noise_level,
+                                   noise_scale_m = noise_scale_m,
+                                   mixing_scale_m = mixing_scale_m,
+                                   diffusion=diffusion,
+                                   sp=sp,
+                                   rho_profil = rho_profil,
+                                   rho_profil_model = rho_profil_model,
+                                   thinning_profil = thinning_profil,
+                                   domaine  = domaine,
+                                   evap_flux = evap_flux,
+                                   metamorphism=metamorphism,
+                                   compute_meta_temperature = compute_meta_temperature,
+                                   output_format = 'full',
+                                   )
+
+    #unpack output
+    depth, depositiontime, d18O, dD, sigma18, sigmaD, rho, precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array = output
+    
+    ds = xr.Dataset(
+    data_vars=dict(
+        #precipinput
+        precip = (["time"],precip_amount),
+        precipd18O = (["time"], precipd18O),
+        precipdexc = (["time"], precipdD-8*precipd18O),
+        #surfacepart
+        surfd18O = (["time","surfdepth"],d18O_array),
+        surfdexc =(["time","surfdepth"],dD_array-8*d18O_array ),
+        surfrho = (["time","surfdepth"],rho_array),
+        #firncorepart
+        rho = (["depth"],rho),
+        d18O = (["depth"],d18O),
+        dexc = (["depth"],dD-8*d18O),
+        sigma18 = (["depth"],sigma18*100),
+        sigmaD = (["depth"],sigmaD*100),
+        deposition_time = (["depth"],depositiontime)
+    ),
+    coords=dict(
+        time = date,
+        depth= depth,
+        surfdepth = surf_depth,
+    ),
+    )
+
+    return ds
 
 #
 # def Virtual_Firn_Core_generator_1D_meta_simu(time, temp, prec, precipd18O, precipdD, noise_level, noise_scale, depth_comput,

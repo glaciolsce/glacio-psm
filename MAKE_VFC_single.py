@@ -92,7 +92,8 @@ depth, time, d18O, dD, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=False))
+    rho_profil=None))
+dexc = dD - 8 * d18O
 
 depth_diff, time, d18O_diff, dD_diff, rho = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
@@ -103,10 +104,11 @@ depth_diff, time, d18O_diff, dD_diff, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=False,
-    diffusion=True))
+    rho_profil=None,
+    diffusion='seasonal'))
+dexc_diff = dD_diff - 8 * d18O_diff
 
-depth_diff, time, d18O_diff, dD_diff, rho = (
+depth_meta, time, d18O_meta, dD_meta, rho = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
     time_in,
     temp,
@@ -115,10 +117,13 @@ depth_diff, time, d18O_diff, dD_diff, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=False,
-    diffusion=True))
+    rho_profil=None,
+    metamorphism = 'dailycycle',
+    compute_meta_temperature = 'analytic',
+    diffusion='seasonal'))
 
 end_time = tm.time()
+dexc_meta = dD_meta - 8 * d18O_meta
 
 elapsed_time = end_time - start_time
 print(f"Temps écoulé : {elapsed_time} secondes")
@@ -144,13 +149,28 @@ print(f"Temps écoulé : {elapsed_time} secondes")
 # file_path_surface_height = path_topography + 'Antarctica_topo_data_Timmermann.nc'
 # elevation = xr.open_dataset(file_path_surface_height)
 
-plt.figure(1)
+fig,ax = plt.subplots()
+
 plt.title('isotopic signal vs Depth')
 plt.plot(depth, d18O, label='interm. + compaction')
 plt.plot(depth_diff, d18O_diff, label='interm. + compaction + diffusion')
+plt.plot(depth_meta, d18O_meta, label='interm. + compaction + diffusion + meta')
+
 plt.xlabel('depth(m)')
 plt.ylabel('d18 (per mil)')
 plt.legend()
+
+fig,ax = plt.subplots()
+
+plt.title('isotopic signal vs Depth')
+plt.plot(depth, dexc, label='interm. + compaction')
+plt.plot(depth_diff, dexc_diff, label='interm. + compaction + diffusion')
+plt.plot(depth_meta, dexc_meta, label='interm. + compaction + diffusion + meta')
+
+plt.xlabel('depth(m)')
+plt.ylabel('d-excess (per mil)')
+plt.legend()
+
 #===========================================
 # Resampling icecore
 #===========================================

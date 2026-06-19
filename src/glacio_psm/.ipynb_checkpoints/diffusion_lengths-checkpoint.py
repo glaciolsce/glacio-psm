@@ -79,7 +79,7 @@ def Diffusionlength_along_trajectory_triple(rho,tfirn_1D,dt,sp):
 
     return sigma18,sigmaD,sigma17
 
-def Diffusionlength_1D_seasonal(depth, rho, Tfirn , sp, accu):
+def Diffusionlength_1D_seasonal(depth, rho, Tanalytic , sp, accu):
 
     # here Tfirn should be a function of depth in meters and time in seconds
     # as in the output of get_tanalytic
@@ -106,7 +106,7 @@ def Diffusionlength_1D_seasonal(depth, rho, Tfirn , sp, accu):
     for ndays in np.arange(0,366):
         
         t0 = ndays*24*3600
-        tfirn_1d = Tfirn(depthmid,t0+tsmid)
+        tfirn_1d = Tanalytic(depthmid,t0+tsmid)
 
         #tfirn_1d is the temperature along the burial trajectory
         sigma18,sigmaD = Diffusionlength_along_trajectory(rhomid,tfirn_1d,dt,sp)
