@@ -4,10 +4,11 @@
 import numpy as np
 from glacio_psm.iso_physics import Dv
 from glacio_psm.iso_physics import Frac_eq
-from glacio_psm.diffuse_record import Diffuse_record_1D
-from glacio_psm.temperature import get_tanalytic
+from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
+from glacio_psm.temperature import get_tanalytic,CN_matrix,CN_step
 import glacio_psm.isotopes as isotopes
 from glacio_psm.iso_physics import kdiff
+from tqdm.notebook import tqdm
 
 #===============================================================================================
 #SUBLIMATION AND METAMORPHISM:
@@ -157,6 +158,8 @@ def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='defau
 
 
 def meta_step(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='default', ndiff=1., alphamodel='Maj'):
+
+    
     mvapexcess, R18Ovapexcess, RDvapexcess = get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt, vapscheme, ndiff,
                                                            alphamodel)
 
@@ -237,9 +240,11 @@ def sublimation_profile(deptharray, subl_depth_m, sublprofile='triangle'):
     if sublprofile == 'triangle':
         weight = np.maximum(subl_depth_m - deptharray, 0)
         weight /= np.sum(weight)
+        
     elif sublprofile == 'square':
         weight = (deptharray < subl_depth_m)
         weight /= np.sum(weight)
+        
     elif sublprofile == 'exponential':
         weight = np.exp(-deptharray / subl_depth_m)
         weight /= np.sum(weight)
@@ -251,16 +256,18 @@ def sublimation_metamorphism(d18O,
                              dD,
                              rho,
                              depth,
-                             time_evap,
-                             surf_temp,
+                             time,
+                             tsurf,
                              depth_raw_snow_uncompacted,
                              evap_flux,
-                             metamorphism=True):
+                             metamorphism=True,
+                            compute_temperature = 'analytic'):
+    
     # we go through the timeloop in isotopic ratios
     R_18O = isotopes.delta_to_R(d18O, '18')
     R_D = isotopes.delta_to_R(dD, 'D')
 
-    dt = np.diff(time_evap)[0]
+    dt = np.diff(time)[0]
     res = np.mean(np.diff(depth))
 
     # get position of depth of day i in the equidistant array
@@ -275,12 +282,24 @@ def sublimation_metamorphism(d18O,
 
     #TODO: Calonne et al., 2014 thermal diffusivity of snow
     D = 20 / 3600 / 24 / 365.25  # 20m2/year thermal diffusivity IN SNOW DEPTH EQUIVALENT in seconds
-    Tanalytic = get_tanalytic(surf_temp, dt, D) #dt  en sec.
+    Tanalytic = get_tanalytic(tsurf, dt, D) #dt  en sec.
     #phi0 = 0 no need for phasing here
 
     meta_window = 2.  # start with 30 centimeters
     meta_depth_array = np.arange(0, meta_window, res)
     meta_depth_e = int(np.ceil(meta_window / res))
+
+    # amplitudes of the daily cycle
+    
+    if metamorphism =='dailycycle':
+        amplitudes = np.array([0,7.5,0,-7.5])
+    else:
+        amplitudes = np.array([0])
+        
+    dtx = dt/len(amplitudes) # separate timestep for each amplitude
+
+    wwd = 2*np.pi*1/3600/24*4 # angular frequency of the daily cycle in s-1
+    dd4 = np.sqrt(2*D/wwd)
 
     # sublimation depth
 
@@ -291,43 +310,113 @@ def sublimation_metamorphism(d18O,
     weight = sublimation_profile(subl_depth_array, subl_depth, sublprofile='exponential')
     subl_depth_e = int(np.ceil(subl_window / res))
 
-        ## TIMELOOP
-    for i in range(minind, len(time_evap)):
-        # for i in tqdm(range(minind,100000)):
+    # temperature solver runs at centimeter resolution
+    # initialization relative to temperature
+    temp_depth_array = np.arange(0,5,1e-2) # down to 5 meters at 1cm resolution
+    
+    alpha = D*dt/(1e-2)**2
+    
+    #temperature at depth of 5 meters is approximated with the analytic solution
+    tbottom = Tanalytic(max(temp_depth_array),np.arange(len(tsurf))*dt)
 
+    T0 = Tanalytic(temp_depth_array,0) # temperature profile at time 0 = analaytic solution
+    Ti = T0 # initial conditions
+    cnmatrix = CN_matrix(len(Ti),alpha)
+
+    # on va simplifier tout ça plus tard
+    
+    run_metamorphism = ((metamorphism is True) or metamorphism == 'dailycycle')
+
+    run_sublimation = (evap_flux is not None)
+
+
+    ## TIMELOOP
+    #for i in range(minind, len(time)):
+    for i in tqdm(range(minind,len(time))):
         surfindi = surfind[i]
 
+        ### !!! DAILY TEMPERATURE PROFILE !!!
+
+        if run_metamorphism:
+            # now, we only compute temperature profile if we need it for metamorphism
+            # but this could change in the future
+        
+            if compute_temperature == 'analytic':
+                tprofilei0 = Tanalytic(meta_depth_array,i*dt)
+                
+            elif compute_temperature == 'numeric':
+                
+                Ti = CN_step(Ti,alpha,cnmatrix,tsurf[i],tbottom[i]) # use the analytic solution as boundary condition for the bottom                        
+                tprofilei0 = np.interp(meta_depth_array,temp_depth_array,Ti)
+
         ### !!! SUBLIMATION ZONE !!!
-        sublsli = slice(surfindi, surfindi + subl_depth_e)
 
-        R18Oi = R_18O[sublsli]
-        RDi = R_D[sublsli]
-        rhoi = rho[sublsli]
+        if run_sublimation:
+            sublsli = slice(surfindi, surfindi + subl_depth_e)
+    
+            R18Oi = R_18O[sublsli]
+            RDi = R_D[sublsli]
+            rhoi = rho[sublsli]
+    
+            TEi = evap_flux[i] * weight
+            TEi = TEi[:len(rhoi)]  # truncate TEi for the bottom part
+    
+            rhoi, R18Oi, RDi = sublimation_step(rhoi, R18Oi, RDi, tsurf[i], TEi, res, R18Ovap=None, RDvap=None,
+                                                    ndiff=0.4,
+                                                    alphamodel='Maj',
+                                                    h=0.8)
+    
+            R_18O[sublsli] = R18Oi
+    
+            R_D[sublsli] = RDi
+    
+            rho[sublsli] = rhoi
 
-        TEi = evap_flux[i] * weight
-        TEi = TEi[:len(rhoi)]  # truncate TEi for the bottom part
-
-        rhoi, R18Oi, RDi = sublimation_step(rhoi, R18Oi, RDi, surf_temp[i], TEi, res, R18Ovap=None, RDvap=None,
-                                                ndiff=0.4,
-                                                alphamodel='Maj',
-                                                h=0.8)
-
-        R_18O[sublsli] = R18Oi
-
-        R_D[sublsli] = RDi
-
-        rho[sublsli] = rhoi
-
+            
         ### !!! METAMORPHISM ZONE !!!
-    #TODO: what input for metamorphism ? hourly data not realistic. daily amplitude of temperature cycle ?
-        if metamorphism == True:
-            sigma18 = np.full(len(d18O),2e-2) # 2 centimeters
-            d18O = Diffuse_record_1D(d18O, sigma18/res)
 
-        # post timeloop
-        # revert back to delta values... if you prefer this
-        d18O = isotopes.R_to_delta(R_18O, '18')
-        dD = isotopes.R_to_delta(R_D, 'D')
+        if run_metamorphism:
+
+            metasli = slice(surfindi, surfindi + meta_depth_e)
+                
+            R18Oi = R_18O[metasli]
+            RDi = R_D[metasli]
+            rhoi = rho[metasli]
+    
+            tprofilei = tprofilei0[:len(rhoi)]
+            
+            if len(R18Oi) > 1:
+            
+                for j,hh in enumerate(amplitudes):
+                    tprofilei = tprofilei + hh*np.exp(-meta_depth_array/dd4)[:len(rhoi)]
+                
+                    rhoi, R18Oi, RDi, mvapexcessi = meta_step(rhoi,
+                                                               R18Oi,
+                                                               RDi,
+                                                               tprofilei,
+                                                               dz=res,
+                                                               dt=dtx,
+                                                               vapscheme='touzeau',
+                                                               ndiff=1.,
+                                                               alphamodel='Maj')
+    
+            R_18O[metasli] = R18Oi
+    
+            R_D[metasli] = RDi
+    
+            rho[metasli] = rhoi
+
+    
+    # post timeloop
+    # revert back to delta values... if you prefer this
+
+    if metamorphism == 'mockup':
+        sigmameta = np.full(len(d18O),3e-2) # 2 centimeters
+        R_18O = Diffuse_record_1D(R_18O, sigmameta/res)
+        R_D = Diffuse_record_1D(R_D, sigmameta/res)
+
+    d18O = isotopes.R_to_delta(R_18O, '18')
+    dD = isotopes.R_to_delta(R_D, 'D')
 
     return d18O, dD, rho
     

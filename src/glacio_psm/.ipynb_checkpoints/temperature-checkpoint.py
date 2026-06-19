@@ -1,8 +1,37 @@
 import numpy as np
 import scipy
 
-# in the future, we can include a tiny Crank Nicholson solver for surface temperature here.
-# for now, just use tanalytic
+# routines for working with temperature profiles:
+# crank nicolson solver for temperature and analytic solution for temperature profiles
+
+def CN_RHS(T,alpha,a,b):
+    
+    # right hand side for crank-nicolson linear system with fixed boundary conditions
+    
+    out = np.full(len(T),np.nan)
+    
+    out[0] = a
+    out[-1] = b 
+    
+    out[1:-1] = alpha/2*T[2:] + (1-alpha) * T[1:-1] + alpha/2 * T[:-2]
+    
+    return out
+
+def CN_matrix(n,alpha):
+    
+    # a standard crank-nicolson matrick for fixed boundary conditions
+ 
+    cnmatrix = np.diagflat([-alpha/2 for i in range(n-2)]+[0.], -1) +\
+          np.diagflat([1.]+[1.+alpha for i in range(n-2)]+[1.]) +\
+          np.diagflat([0.]+[-alpha/2 for i in range(n-2)], 1)
+    
+    return cnmatrix
+
+def CN_step(T,alpha,cnmatrix,a,b):
+    RHS = CN_RHS(T,alpha,a,b)
+    out = np.linalg.solve(cnmatrix,RHS)
+    return out
+
 
 # analytic t profile
 def get_tanalytic(tsurf, dt, D):
@@ -45,14 +74,14 @@ def get_tanalytic(tsurf, dt, D):
     print(dd)
 
     # define a function from these coefficients:
-    def Tanalytic(zz, ti, zmin=0):
-        tt = ti * dt
+    def Tanalytic(zz, tt):
+        #tt = ti * dt
         # zz and tt can both be either float, 1D or 2D arrays (meshgrids)
         # tt should be given in multiples of dt, since index 0 of timeseries
         # temperature profiles of the 4 harmonics
-        return (aacst + np.sum(np.array(
+        return aacst + np.sum(np.array(
             [np.exp(-zz / dd[i]) * (aa[i] * np.cos(ww[i] * tt - zz / dd[i]) - aaim[i] * np.sin(ww[i] * tt - zz * dd[i]))
-             for i in range(4)]), axis=0))
+             for i in range(len(dd))]), axis=0)
 
     #def Tanalytic_and_surface(zz, ti, zmin):
     #    tt = ti * dt

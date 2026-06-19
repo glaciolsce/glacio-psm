@@ -45,7 +45,16 @@ def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
 
     return d18O_interp
 
-def densification(time,
+
+# ideas to clean up
+# only one parameter for rho_profil -> densification_profile
+# densification_profile = None -> do nothing
+# densification_profile = 'HL' -> herron langway from site paramters
+# densitication_profile = 'SP' -> snowpack from site parameters
+# densification_profile = np.poly -> snowpack from poly
+# but is it orthodox to have an input that can have different types?
+
+def densification(depositiontime,
                   depthwe,
                   d18O,
                   dD,
@@ -80,21 +89,21 @@ def densification(time,
 
     d18O = scipy.stats.binned_statistic(depth_snow, d18O, bins=depth_bins)[0]
     dD = scipy.stats.binned_statistic(depth_snow, dD, bins=depth_bins)[0]
-    time = scipy.stats.binned_statistic(depth_snow, time, bins=depth_bins)[0]
+    depositiontime = scipy.stats.binned_statistic(depth_snow, depositiontime, bins=depth_bins)[0]
     rho = scipy.stats.binned_statistic(depth_snow, rho, bins=depth_bins)[0]
 
     depth = depth_bins[
         :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
 
     # cleaning
-    mask_nan = ~np.isnan(time)
+    mask_nan = ~np.isnan(depositiontime)
     d18O = d18O[mask_nan]
     dD = dD[mask_nan]
-    time = time[mask_nan]
+    depositiontime = depositiontime[mask_nan]
     rho = rho[mask_nan]
     depth = depth[mask_nan]
 
-    return time, depth, d18O, dD, rho
+    return depositiontime, depth, d18O, dD, rho
 
 def thinning_basic(depth_even):
     H = np.max(depth_even)
@@ -102,7 +111,7 @@ def thinning_basic(depth_even):
     thining = H * (1 - np.exp(-tA / H)) / depth_even
     return thining
     
-def thinning(time,
+def thinning(depositiontime,
              depth,
              d18O,
              dD,
@@ -144,20 +153,20 @@ def thinning(time,
 
     d18O = scipy.stats.binned_statistic(depth_thinned, d18O, bins=depth_bins)[0]
     dD = scipy.stats.binned_statistic(depth_thinned, dD, bins=depth_bins)[0]
-    time = scipy.stats.binned_statistic(depth_thinned, time, bins=depth_bins)[0]
+    depositiontime = scipy.stats.binned_statistic(depth_thinned, depositiontime, bins=depth_bins)[0]
     rho = scipy.stats.binned_statistic(depth_thinned, rho, bins=depth_bins)[0]
 
     # cleaning
-    mask_nan = ~np.isnan(time)
+    mask_nan = ~np.isnan(depositiontime)
     d18O = d18O[mask_nan]
     dD = dD[mask_nan]
-    time = time[mask_nan]
+    depositiontime = depositiontime[mask_nan]
     rho = rho[mask_nan]
     depth = depth[mask_nan]
     thinning = thinning[mask_nan]
     borehole_temperature = borehole_temperature[mask_nan]
 
-    return time, depth, d18O, dD, rho, thinning, borehole_temperature
+    return depositiontime, depth, d18O, dD, rho, thinning, borehole_temperature
 
 def diffusion_length_OLD(depth,
                      time,
@@ -198,7 +207,7 @@ def diffusion_length_OLD(depth,
     return sigma18, sigmaD
     
 def diffusion_length(depth,
-                     time,
+                     depositiontime,
                      rho,
                      surf_temp_mean,
                      mean_accu,
@@ -220,16 +229,13 @@ def diffusion_length(depth,
     sigma18_firn, sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
 
     # icediffusion
-    dt = np.abs(np.diff(time))
+    dt = np.abs(np.diff(depositiontime))
     dt = np.concatenate([[dt[0]], dt])
-
-    print(thinning.shape)
-    print(sigma18_firn.shape)
-    print(depth.shape)
-    print('hello from diffusion_length module')
+    
     # sigma_ice is the same for all isotopes
     sigma_ice = Diffusionlength_ice(rho,thinning, borehole_temperature, dt)
     #plt.plot(depth,sigma_ice)
+
     
     # total diffusion
     sigma18 = np.sqrt((sigma18_firn * thinning) ** 2 + (sigma_ice) ** 2)

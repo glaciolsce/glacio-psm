@@ -62,7 +62,7 @@ def mtm_psd(signal, fs=1., detrend=True, NW=2.5):
         xs = np.array(range(len(signal)))
         a, b = scipy.stats.linregress(xs, signal, alternative='two-sided')[:2]
         trend = a * xs + b
-        signal -= trend
+        signal = signal - trend
 
     ff, psd = nitime.algorithms.multi_taper_psd(
         signal, NW=NW, adaptive=False, jackknife=False, Fs=fs, sides='onesided'
@@ -138,7 +138,7 @@ precipd18O = precipd18O.values
 precipdD = precipdD.values
 sp = sp.values
 
-evap_DC = evap_DC.values*2*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
+evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 rho = [300] #ou un polynome
 
@@ -151,7 +151,7 @@ depth_comput = np.arange(0, 10, res) #computation grid for VFC (mètre)
 
 #define stratigraphic noise:
 noise_level = 0
-noise_scale = 0
+noise_scale_m = 0
 
 NW_range = [2]
 rho_profil = [0, 350]
@@ -254,6 +254,11 @@ rho_profil = [0, 350]
 #             format='pdf',
 #             dpi=300,
 #             bbox_inches='tight')
+
+
+
+res = 1e-2
+
 # #============================================================================
 # #Temperature at cte precip
 # #============================================================================
@@ -267,7 +272,7 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec_cte,
-    res_output = 0.01,
+    res = res,
     sp=sp))
 
 x = depth
@@ -307,8 +312,10 @@ for i in NW_range:
     ax.loglog(frequencies, psd_smooth, linewidth=2, label="climatic signal", color='red')
     ax.set_xlabel('Frequency (1/m)')
     ax.set_ylabel('PSD')
-    ax.set_xlim([0.1, 60])
+    ax.set_xlim([0.1, 100])
     ax.set_ylim([0.001, 11])
+    ax.set_ylim([0.001, 40])
+
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
     plt.tight_layout()
@@ -333,7 +340,7 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    res_output = 0.01,
+    res = res,
     sp=sp
     ))
 
@@ -404,11 +411,13 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    res_output = 0.01,
+    res = res,
     sp=sp,
     noise_level=0.5,
-    noise_scale=2,
-    evap_flux=evap_DC))
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    metamorphism = True,
+    compute_meta_temperature = 'analytic'))
 
 x = depth
 y = d18O
@@ -473,11 +482,12 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    res_output = 0.01,
+    res = res,
     sp=sp,
     noise_level=0.5,
-    noise_scale=2,
+    noise_scale_m=2e-2,
     evap_flux=evap_DC,
+    metamorphism=True,
     rho_profil=None))
 
 x = depth
@@ -542,13 +552,14 @@ depth, time, d18O, dD, rho = (
     time_in,
     temp,
     prec,
-    res_output = 0.01,
+    res = res,
     rho_profil=None,
     diffusion = True,
     sp=sp,
     noise_level=0.5,
-    noise_scale=2,
-    evap_flux=evap_DC))
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    metamorphism=True))
 
 
 x = depth
@@ -638,7 +649,7 @@ for i in NW_range:
 #     depth_comput = depth_comput,
 #     sp=sp,
 #     noise_level=0.5,
-#     noise_scale=2,
+#     noise_scale_m=2e-2,
 #     evap_flux=evap_DC,
 #     thinning_profil = thinning_file))
 #

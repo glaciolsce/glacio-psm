@@ -90,7 +90,7 @@ depth, time, d18O, dD, rho = (
     prec,
     # precipd18O=precipd18O,
     # precipdD=precipdD,
-    res_output = 0.01,
+    res = 1e-3,
     sp=sp,
     rho_profil=False))
 
@@ -101,7 +101,19 @@ depth_diff, time, d18O_diff, dD_diff, rho = (
     prec,
     # precipd18O=precipd18O,
     # precipdD=precipdD,
-    res_output = 0.01,
+    res = 1e-3,
+    sp=sp,
+    rho_profil=False,
+    diffusion=True))
+
+depth_diff, time, d18O_diff, dD_diff, rho = (
+    VFC_generator.Virtual_Firn_Core_generator_1D(
+    time_in,
+    temp,
+    prec,
+    # precipd18O=precipd18O,
+    # precipdD=precipdD,
+    res = 1e-3,
     sp=sp,
     rho_profil=False,
     diffusion=True))
