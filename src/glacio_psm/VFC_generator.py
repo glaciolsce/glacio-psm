@@ -19,44 +19,56 @@ def Virtual_Firn_Core_generator_1D(time,
                                    precip_amount,
                                    precipd18O = None,
                                    precipdD = None,
+                                   sp=650,
                                    rho_surface = None,
-                                   res = None, # why call it "res_output" if its the working res?
-                                   depth_output = None,
                                    noise_level= 0,
                                    noise_scale_m = 0,
                                    mixing_scale_m = 0,
-                                   diffusion=False,
-                                   sp=650,
                                    rho_profil = False,
                                    rho_profil_model = 'HL',
                                    thinning_profil = None,
                                    domaine  = 'Ant',
+                                   diffusion=False,
                                    evap_flux = None,
-                                   metamorphism=False,
-                                   compute_meta_temperature = 'analytic',
+                                   metamorphism=None,
+                                   firn_temperature_profile = 'analytic',
+                                   res = None, # why call it "res_output" if its the working res?
+                                   depth_output = None,
                                    output_format = 'vfc',
                                    ):
 
     #TODO: fichier parametrisation
+    ## todo remove '#' param sections, here just for presentation purposes
     """
+    # model input
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
-    physical processe. Most of STEPs call then functions grouped in "snow_physics" where physical processes are modeled.
+    physical processe. Most of STEPs call then functions grouped in "modules" where physical processes are modeled.
     :param time: 1D ndarray: timestamp: seconds since 1970-01-01
     :param surf_temp: 1D ndarray: surface air temperature (in K)
+    :param firn_temp: 1D ndarray: surface firn temperature (in K)
     :param precip_amount: 1D ndarray: precipiation amount in kg.m-2.day-1
     :param precipd18O: 1D ndarray: d18O of precipitation (per mil)
     :param precipdD: 1D ndarray: dD of precipitation (per mil)
-    :param res_output: scalar: final resolution of the core computed (in meter)
-    :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
-    :param noise_scale: scalar float: the length at which the noise impacts the signal (from 1 to 10 cm of snow)
     :param sp: scalar: mean surface pressure (hPa)
+    :param rho_surface: 1D ndarray: time series of snow density at the surface (kg. m-3)
+    # archival parameters
+    :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
+    :param noise_scale_m: scalar float: the length at which the noise impacts the signal (in m, from 1e-2 to 1e-1 m of snow)
+    :param mixing_scale_m: scalar: width of the mixing surface layer (in m)
     :param rho_profil: False, None or polynomial (False => no densification | None => densification from model (see rho_profil_model) | polynomilal representation of density vs. depth [X^n , ..., X^0]
+    :param rho_profil_model: string: 'HL' (Heron-Langway) or 'SP' (SNOWPACK)
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
     :param thinning_profil: [None, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
-    :param mixing_scale_m: scalar: width of the mixing surface layer (cm)
-    :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1
-    :param rho_profil_model: string: 'HL' (Heron-Langway) or 'SP' (SNOWPACK)
-
+    :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
+    # surface flux parameters
+    :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
+    :param metamorphism: determines how to apply metamorphism: None (no meta), True (apply meta), 'daily cycle' (adds a daily cycle , only available in daily resolution), 'mockup' (replaces metamorphism with a 3cm smoothing).
+    :param firn_temperature_profile: which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower
+    # computation grid parameters
+    :param res: scalar: working resolution for ice core computations
+    # output parameters
+    :param depth_output: depth array with the final resolution of the core (in meter)
+    :param output_format = 'vfc'
     """
     # =======================================================================================
     #STEP 0: preparation | initialisation
@@ -202,7 +214,7 @@ def Virtual_Firn_Core_generator_1D(time,
     # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
 
-    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism=metamorphism,compute_temperature = compute_meta_temperature)
+    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism,firn_temperature_profile)
 
     # =======================================================================================
     # STEP 4 densification
@@ -335,7 +347,7 @@ def VFC_wrapper(date,
                domaine  = 'Ant',
                evap_flux = None,
                metamorphism=False,
-               compute_meta_temperature = 'analytic',
+               firn_temperature_profile = 'analytic',
                ):
 
     # a wrapper function that takes Virtual_Firn_Core_generator_1D and packs the output and input inside a xarray
@@ -362,7 +374,7 @@ def VFC_wrapper(date,
                                    domaine  = domaine,
                                    evap_flux = evap_flux,
                                    metamorphism=metamorphism,
-                                   compute_meta_temperature = compute_meta_temperature,
+                                   firn_temperature_profile = firn_temperature_profile,
                                    output_format = 'full',
                                    )
 

@@ -119,7 +119,7 @@ depth_meta, time, d18O_meta, dD_meta, rho = (
     sp=sp,
     rho_profil=None,
     metamorphism = 'dailycycle',
-    compute_meta_temperature = 'analytic',
+    firn_temperature_profile = 'analytic',
     diffusion='seasonal'))
 
 end_time = tm.time()

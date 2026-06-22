@@ -260,8 +260,8 @@ def sublimation_metamorphism(d18O,
                              tsurf,
                              depth_raw_snow_uncompacted,
                              evap_flux,
-                             metamorphism=True,
-                            compute_temperature = 'analytic',
+                             metamorphism,
+                             firn_temperature_profile = 'analytic',
                              Tamplitude_daily = 7.5): # +-7.5K for the daily cycle at Dome C in summer
     
     # we go through the timeloop in isotopic ratios
@@ -337,7 +337,7 @@ def sublimation_metamorphism(d18O,
 
     # on va simplifier tout ça plus tard
     
-    run_metamorphism = ((metamorphism is True) or metamorphism == 'dailycycle')
+    run_metamorphism = (metamorphism is not None and metamorphism != 'mockup')
 
     run_sublimation = (evap_flux is not None)
 
@@ -353,10 +353,10 @@ def sublimation_metamorphism(d18O,
             # now, we only compute temperature profile if we need it for metamorphism
             # but this could change in the future
         
-            if compute_temperature == 'analytic':
+            if firn_temperature_profile == 'analytic':
                 tprofilei0 = Tanalytic(meta_depth_array,i*dt)
                 
-            elif compute_temperature == 'numeric':
+            elif firn_temperature_profile == 'numeric':
                 
                 Ti = CN_step(Ti,alpha,cnmatrix,tsurf[i],tbottom[i]) # use the analytic solution as boundary condition for the bottom                        
                 tprofilei0 = np.interp(meta_depth_array,temp_depth_array,Ti)

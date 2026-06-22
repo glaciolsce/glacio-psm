@@ -417,7 +417,7 @@ depth, time, d18O, dD, rho = (
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
     metamorphism = 'dailycycle',
-    compute_meta_temperature = 'analytic'))
+    firn_temperature_profile = 'analytic'))
 
 x = depth
 y = d18O
