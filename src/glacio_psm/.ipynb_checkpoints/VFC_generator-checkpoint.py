@@ -45,7 +45,6 @@ def Virtual_Firn_Core_generator_1D(time,
     physical processe. Most of STEPs call then functions grouped in "modules" where physical processes are modeled.
     :param time: 1D ndarray: timestamp: seconds since 1970-01-01
     :param surf_temp: 1D ndarray: surface air temperature (in K)
-    :param firn_temp: 1D ndarray: surface firn temperature (in K)
     :param precip_amount: 1D ndarray: precipiation amount in kg.m-2.day-1
     :param precipd18O: 1D ndarray: d18O of precipitation (per mil)
     :param precipdD: 1D ndarray: dD of precipitation (per mil)
@@ -62,13 +61,13 @@ def Virtual_Firn_Core_generator_1D(time,
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
     # surface flux parameters
     :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
-    :param metamorphism: determines how to apply metamorphism: None (no meta), True (apply meta), 'daily cycle' (adds a daily cycle , only available in daily resolution), 'mockup' (replaces metamorphism with a 3cm smoothing).
-    :param firn_temperature_profile: which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower
+    :param metamorphism: string: None, 'True', 'dailycycle' or 'mockup' :determines how to apply metamorphism: None (no meta), True (apply meta), 'dailycycle' (adds a daily cycle , only available in daily resolution), 'mockup' (replaces metamorphism with a 3cm smoothing).
+    :param firn_temperature_profile: string: 'analytic' or 'numeric' : which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower
     # computation grid parameters
     :param res: scalar: working resolution for ice core computations
     # output parameters
-    :param depth_output: depth array with the final resolution of the core (in meter)
-    :param output_format = 'vfc'
+    :param depth_output: 1D ndarray: depth array with the final resolution of the core (in meter)
+    :param output_format: string: 'vfc' or 'full' : what variables should be returned. If 'vfc' only returns depth, rho and isotopic profiles, if 'full' returns also diffusion lengths, and surface snow time series
     """
     # =======================================================================================
     #STEP 0: preparation | initialisation
