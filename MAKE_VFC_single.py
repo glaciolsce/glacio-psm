@@ -118,7 +118,7 @@ depth_meta, time, d18O_meta, dD_meta, rho = (
     res = 1e-3,
     sp=sp,
     rho_profil=None,
-    metamorphism = 'dailycycle',
+    metamorphism = 'timeloop',
     firn_temperature_profile = 'analytic',
     diffusion='seasonal'))
 

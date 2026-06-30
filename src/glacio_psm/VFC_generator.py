@@ -8,6 +8,7 @@ import glacio_psm.init_snowpack as snow_pack
 import glacio_psm.diffusion_lengths as dl
 import glacio_psm.modules as mod
 import glacio_psm.surface_module as surfmod
+from glacio_psm.temperature import get_tanalytic,make_tanalytic_fast
 
 from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
 
@@ -31,7 +32,10 @@ def Virtual_Firn_Core_generator_1D(time,
                                    diffusion=False,
                                    evap_flux = None,
                                    metamorphism=None,
+                                   sublimation = None,
+                                   save_surface = False,
                                    firn_temperature_profile = 'analytic',
+                                   Tamplitude_daily = 7.5,
                                    res = None, # why call it "res_output" if its the working res?
                                    depth_output = None,
                                    output_format = 'vfc',
@@ -39,6 +43,7 @@ def Virtual_Firn_Core_generator_1D(time,
 
     #TODO: fichier parametrisation
     ## todo remove '#' param sections, here just for presentation purposes
+    
     """
     # model input
     VFC (Virtual Firn Core) calculation from model outputs and VFC parameters. The VFC generation is decomposed into differents STEPs for each
@@ -61,8 +66,14 @@ def Virtual_Firn_Core_generator_1D(time,
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
     # surface flux parameters
     :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
-    :param metamorphism: string: None, 'True', 'dailycycle' or 'mockup' :determines how to apply metamorphism: None (no meta), True (apply meta), 'dailycycle' (adds a daily cycle , only available in daily resolution), 'mockup' (replaces metamorphism with a 3cm smoothing).
-    :param firn_temperature_profile: string: 'analytic' or 'numeric' : which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower
+    :param metamorphism: string: None, 'timeloop' or 'mockup' :determines how to apply metamorphism: None (no meta), 'timeloop' (apply meta in the timeloop), 'mockup' (replaces metamorphism with a 3cm smoothing).
+    :param sublimation: string: None, 'timeloop','onestep': determines how to apply sublimation,
+    either in the timeloop ('timeloop') or in one step ('onestep').
+    :param save_surface: bool : whether or not to store upper surface of the vfc at each time step.
+    Off by default since surface array (len(time) x 1m) can take a huge amount of space on longer runs.
+    output_format should be set to 'full' and save_surface True to output the surface timeseries.
+    :param firn_temperature_profile: string: 'analytic' or 'numeric' : which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower. Dont use numeric with hourly output, it will be too slow.
+    :param Tamplitude_daily: float. Amplitude of the daily cycle for the sublimation and metamorphism processes. Only used if dt = 24*3600 s (daily). 
     # computation grid parameters
     :param res: scalar: working resolution for ice core computations
     # output parameters
@@ -93,6 +104,12 @@ def Virtual_Firn_Core_generator_1D(time,
         rho_surface = [snow_pack.init_surfacedensity(np.nanmean(surf_temp)-273.15,
                                       param_surfacedensity)]
 
+    if metamorphism not in [None,'timeloop','mockup']:
+        raise ValueError("metamorphism invalid. valid inputs are None, 'timeloop','mockup'. ")
+
+    if sublimation not in [None,'timeloop','onestep']:
+        raise ValueError("Isotope invalid. valid inputs are None, 'timeloop','mockup'. ")
+        
     # Threshold to prevent negative or too small precipitation
     precip_threshold = 1e-10
     mask_precip = precip_amount >= precip_threshold
@@ -101,11 +118,17 @@ def Virtual_Firn_Core_generator_1D(time,
     # mean annual accumulation in mm w.e. yr-1 = kg m-2 yr-1)
     mean_accu = np.sum(precip_amount) / ((time[-1] - time[0]) / (365.25 * 24 * 3600))
 
+
     # If sublimation => mean_accumulation change
     if evap_flux is not None:
         subl = np.sum(evap_flux)/ ((time[-1] - time[0]) / (365.25 * 24 * 3600))
         mean_accu = mean_accu-subl
+        if sublimation is None:
+            sublimation = 'timeloop'
+            print('Warning: sublimation changed to timeloop after evap_flux was given.')
     
+    print('accu: ',mean_accu)
+
     surf_temp_mean = np.nanmean(surf_temp)
 
     if precipd18O is None:
@@ -127,6 +150,28 @@ def Virtual_Firn_Core_generator_1D(time,
         # if both res and depth_output are specified, res is ignored
         # the VFC is computed at resolution of depth_output (assumed equidistant)
         pass
+
+    # ===========================
+    # Analytic temperature profile
+    # ===========================
+    # to be used both in diffusion (seasonal temp profile) and metamorphism
+    # -> calculated outside of the loop
+    
+    dt = np.diff(time)[0]
+
+    #TODO: Calonne et al., 2014 thermal diffusivity of snow
+    if diffusion == 'seasonal' or metamorphism == 'timeloop':
+        Dtherm = 20 / 3600 / 24 / 365.25  # 20m2/year thermal diffusivity of snow in seconds
+        Tanalytic = get_tanalytic(surf_temp, dt, Dtherm) #dt  en sec.
+    else:
+        Dtherm = None
+        Tanalytic = None
+
+    if metamorphism=='timeloop':
+        Tanalyticfast = make_tanalytic_fast(Tanalytic, dt) #dt  en sec.
+    else:
+        Tanalyticfast = Tanalytic
+
 
     # =======================================================================================
     # STEP 1 ACCUMULATION in mass
@@ -154,7 +199,7 @@ def Virtual_Firn_Core_generator_1D(time,
     
     mask_prec = ~np.isnan(d18O_raw)
 
-    osp = 1e-4 # oversampling at 0.1mm
+    osp = 1e-5 # oversampling at 0.1mm is good for DC (low accu)
     depthhires = np.arange(0, max(depth_snow_uncompacted), osp)
     
     # depthbins = np.concatenate([depth,np.array([np.infty])])
@@ -212,8 +257,24 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
     # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
-
-    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array = surfmod.sublimation_metamorphism(d18O, dD, rho, depth, time, surf_temp, depth_raw_snow_uncompacted, evap_flux, metamorphism,firn_temperature_profile)
+    
+    progressbar = (output_format == 'full')# if output is full, show progress bar
+    
+    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array = surfmod.sublimation_metamorphism(d18O, 
+                                                            dD, rho, depth, 
+                                                            time, 
+                                                            surf_temp,
+                                                            depth_raw_snow_uncompacted, 
+                                                            evap_flux, 
+                                                            metamorphism,
+                                                            sublimation,
+                                                            Tanalytic,
+                                                            Tanalyticfast,
+                                                            Dtherm,
+                                                            firn_temperature_profile,
+                                                            Tamplitude_daily,
+                                                            save_surface = save_surface,
+                                                            progressbar = progressbar)
 
     # =======================================================================================
     # STEP 4 densification
@@ -275,7 +336,7 @@ def Virtual_Firn_Core_generator_1D(time,
     if diffusion:
 
         #diffusion length:
-        sigma18, sigmaD = mod.diffusion_length(depth,
+        sigma18, sigmaD, sigma18_firn, sigmaD_firn, sigma_ice = mod.diffusion_length(depth,
                                                    depositiontime,
                                                    rho,
                                                    time,
@@ -284,13 +345,14 @@ def Virtual_Firn_Core_generator_1D(time,
                                                    sp,
                                                    thinning,
                                                    borehole_temperature,
+                                                   Tanalytic,
                                                    diffusion)
 
         d18O = Diffuse_record_1D(d18O,sigma18/res)
         
         dD = Diffuse_record_1D(dD,sigmaD/res)
     else:
-        sigma18,sigmaD = np.full(len(d18O),np.nan),np.full(len(d18O),np.nan)
+        sigma18,sigmaD, sigma18_firn,sigmaD_firn,sigma_ice = [np.full(len(d18O),np.nan)]*5
     
     # ===================================================================================================================================
         
@@ -322,88 +384,123 @@ def Virtual_Firn_Core_generator_1D(time,
     # ===================================================================================================================================
 
     if output_format == 'full':
-        return depth, depositiontime, d18O, dD, sigma18,sigmaD,rho,precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array
+        return depth, depositiontime, d18O, dD, sigma18,sigmaD, sigma18_firn,sigmaD_firn,sigma_ice,rho,precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array
     elif output_format == 'vfc':
         return depth, depositiontime, d18O, dD, rho
         
 
-def VFC_wrapper(date,
-               surf_temp,
-               precip_amount,
-               precipd18O = None,
-               precipdD = None,
-               rho_surface = None,
-               res = None, # why call it "res_output" if its the working res?
-               depth_output = None,
-               noise_level= 0,
-               noise_scale_m = 0,
-               mixing_scale_m = 0,
-               diffusion=False,
-               sp=650,
-               rho_profil = False,
-               rho_profil_model = 'HL',
-               thinning_profil = None,
-               domaine  = 'Ant',
-               evap_flux = None,
-               metamorphism=False,
-               firn_temperature_profile = 'analytic',
-               ):
+def VFC_wrapper(time,surf_temp,
+                   precip_amount,
+                   precipd18O = None,
+                   precipdD = None,
+                   sp=650,
+                   rho_surface = None,
+                   noise_level= 0,
+                   noise_scale_m = 0,
+                   mixing_scale_m = 0,
+                   rho_profil = False,
+                   rho_profil_model = 'HL',
+                   thinning_profil = None,
+                   domaine  = 'Ant',
+                   diffusion=False,
+                   evap_flux = None,
+                   metamorphism=None,
+                   surface = True,
+                   sublimation = 'timeloop',
+                   firn_temperature_profile = 'analytic',
+                   Tamplitude_daily = 7.5,
+                   res = None, # why call it "res_output" if its the working res?
+                   depth_output = None,
+                   ):
 
     # a wrapper function that takes Virtual_Firn_Core_generator_1D and packs the output and input inside a xarray
-    
-    time  = date.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
 
+    if type(time[0]) == np.datetime64:
+        time_in  = time.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
+    elif type(time[0]) == np.int64:
+        time_in = time # and time is assumed to be given in seconds
+        
     # run virtual firn core generator with full output
     output = Virtual_Firn_Core_generator_1D(time,
                                    surf_temp,
                                    precip_amount,
                                    precipd18O = precipd18O,
                                    precipdD = precipdD,
+                                   sp=650,
                                    rho_surface = rho_surface,
-                                   res = res, # why call it "res_output" if its the working res?
-                                   depth_output = depth_output,
                                    noise_level= noise_level,
                                    noise_scale_m = noise_scale_m,
                                    mixing_scale_m = mixing_scale_m,
-                                   diffusion=diffusion,
-                                   sp=sp,
                                    rho_profil = rho_profil,
                                    rho_profil_model = rho_profil_model,
                                    thinning_profil = thinning_profil,
                                    domaine  = domaine,
+                                   diffusion = diffusion,
                                    evap_flux = evap_flux,
-                                   metamorphism=metamorphism,
+                                   metamorphism = metamorphism,
+                                   sublimation = sublimation,
+                                   save_surface = surface,
                                    firn_temperature_profile = firn_temperature_profile,
+                                   Tamplitude_daily = Tamplitude_daily,
+                                   res = res, # why call it "res_output" if its the working res?
+                                   depth_output = depth_output,
                                    output_format = 'full',
                                    )
 
     #unpack output
-    depth, depositiontime, d18O, dD, sigma18, sigmaD, rho, precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array = output
-    
-    ds = xr.Dataset(
-    data_vars=dict(
-        #precipinput
-        precip = (["time"],precip_amount),
-        precipd18O = (["time"], precipd18O),
-        precipdexc = (["time"], precipdD-8*precipd18O),
-        #surfacepart
-        surfd18O = (["time","surfdepth"],d18O_array),
-        surfdexc =(["time","surfdepth"],dD_array-8*d18O_array ),
-        surfrho = (["time","surfdepth"],rho_array),
-        #firncorepart
-        rho = (["depth"],rho),
-        d18O = (["depth"],d18O),
-        dexc = (["depth"],dD-8*d18O),
-        sigma18 = (["depth"],sigma18*100),
-        sigmaD = (["depth"],sigmaD*100),
-        deposition_time = (["depth"],depositiontime)
-    ),
-    coords=dict(
-        time = date,
-        depth= depth,
-        surfdepth = surf_depth,
-    ),
-    )
+    depth, depositiontime, d18O, dD, sigma18, sigmaD, sigma18_firn,sigmaD_firn,sigma_ice, rho, precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array = output
+
+    if surface:
+        ds = xr.Dataset(
+        data_vars=dict(
+            #precipinput
+            precip = (["time"],precip_amount),
+            precipd18O = (["time"], precipd18O),
+            precipdexc = (["time"], precipdD-8*precipd18O),
+            #surfacepart
+            surfd18O = (["time","surfdepth"],d18O_array),
+            surfdexc =(["time","surfdepth"],dD_array-8*d18O_array ),
+            surfrho = (["time","surfdepth"],rho_array),
+            #firncorepart
+            rho = (["depth"],rho),
+            d18O = (["depth"],d18O),
+            dexc = (["depth"],dD-8*d18O),
+            sigma18 = (["depth"],sigma18*100),
+            sigmaD = (["depth"],sigmaD*100),
+            sigma18_firn = (["depth"],sigma18_firn*100),
+            sigmaD_firn = (["depth"],sigmaD_firn*100),
+            sigmaice = (["depth"],sigma_ice*100),
+            deposition_time = (["depth"],depositiontime) # in seconds since 1-1-1970
+        ),
+        coords=dict(
+            time = time,
+            depth = depth,
+            surfdepth = surf_depth,
+        ),
+        )
+    else:
+        ds = xr.Dataset(
+        data_vars=dict(
+            #precipinput
+            precip = (["time"],precip_amount),
+            precipd18O = (["time"], precipd18O),
+            precipdexc = (["time"], precipdD-8*precipd18O),
+            #firncorepart
+            rho = (["depth"],rho),
+            d18O = (["depth"],d18O),
+            dexc = (["depth"],dD-8*d18O),
+            sigma18 = (["depth"],sigma18*100),
+            sigmaD = (["depth"],sigmaD*100),
+            sigma18_firn = (["depth"],sigma18_firn*100),
+            sigmaD_firn = (["depth"],sigmaD_firn*100),
+            sigmaice = (["depth"],sigma_ice*100),
+            deposition_time = (["depth"],depositiontime) # in seconds since 1-1-1970
+        ),
+        coords=dict(
+            time = time,
+            depth = depth,
+        ),
+        )
 
     return ds
 

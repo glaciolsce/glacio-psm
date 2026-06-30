@@ -32,7 +32,31 @@ def CN_step(T,alpha,cnmatrix,a,b):
     out = np.linalg.solve(cnmatrix,RHS)
     return out
 
+def make_tanalytic_fast(Tanalytic,dt,depth_array = np.arange(0,20,1e-3)):
+    # since Tanalytic is by definition yearly periodic
+    # it is overkill to call again for different years
+    # this wrapper than will save the temperature profile for each timestep
+    # in the first year, and store a (1year x depth) array of temperature profiles
 
+    #Tanalytic = get_tanalytic(tsurf,dt,D)
+    
+    Tprofile_array = np.full((int(365.25*24*3600/dt),len(depth_array)),np.nan)
+    
+    print(Tprofile_array.shape)
+    
+    for i in range(len(Tprofile_array)):
+        
+        tt = i*dt
+        Tprofile_array[i] = Tanalytic(depth_array,tt)
+        
+    def Tanalytic(zz,tt):
+        i = int(tt/dt)%len(Tprofile_array) # bring back the index to a timestamp in the first year
+        # the default behaviour of numpy interp is to fill the array at depth
+        # with the last value which will be the good behaviour at depth (t constant after a certain depth)
+        return np.interp(zz,depth_array,Tprofile_array[i])
+
+    return Tanalytic
+        
 # analytic t profile
 def get_tanalytic(tsurf, dt, D):
     # tsurf: time series of surface temperature

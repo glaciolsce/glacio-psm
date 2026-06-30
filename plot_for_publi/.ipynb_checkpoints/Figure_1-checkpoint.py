@@ -262,7 +262,7 @@ res = 1e-2
 # #============================================================================
 # #Temperature at cte precip
 # #============================================================================
-print("Temperature at cte precip")
+print("TEMPERATURE AT CONSTANT PRECIP")
 
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
@@ -328,7 +328,7 @@ for i in NW_range:
 # # # #============================================================================
 # # # #precip interm.
 # # # #============================================================================
-print("precip interm.")
+print("PRECIP INTERMITENCY")
 
 # depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
 #     VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
@@ -397,7 +397,7 @@ for i in NW_range:
 # # # stratigraphic noise + sublimation + metamorphism
 # # #============================================================================
 # #todo un FVC_generator uniquement pour ajouter un metamorphism simulé
-print("stratigraphic noise + sublimation + metamorphism")
+print("STRAT. NOISE + SUBL. + META")
 
 rho_profil = [0, 350] #densité cte de 350 (comme à la surface)
 
@@ -416,7 +416,8 @@ depth, time, d18O, dD, rho = (
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
-    metamorphism = 'dailycycle',
+    sublimation = 'timeloop',
+    metamorphism = 'timeloop',
     firn_temperature_profile = 'analytic'))
 
 x = depth
@@ -471,7 +472,7 @@ for i in NW_range:
 # # #============================================================================
 # # #densification:
 # # #============================================================================
-print("densification")
+print("DENSIFICATION")
 # depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
 #     VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
 #     time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
@@ -487,7 +488,8 @@ depth, time, d18O, dD, rho = (
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
-    metamorphism=True,
+    metamorphism='timeloop',
+    sublimation='timeloop',
     rho_profil=None))
 
 x = depth
@@ -542,7 +544,7 @@ for i in NW_range:
 # # #============================================================================
 # # #firn diffusion:
 # # #============================================================================
-print("firn diffusion")
+print("FIRN DIFFUSION")
 # depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
 #     VFC_generator.Virtual_Firn_Core_generator_1D_meta_simu(
 #     time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
@@ -560,7 +562,8 @@ depth, time, d18O, dD, rho = (
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
-    metamorphism=True))
+    metamorphism='timeloop',
+    sublimation='timeloop'))
 
 
 x = depth

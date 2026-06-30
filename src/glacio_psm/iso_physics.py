@@ -71,7 +71,7 @@ def Diff_ratio_air(model, iso):
 
     return diff_ratio
         
-def Dv(T, P=650):
+def Dv(T, P=650.):
     # Water vapour diffusivity in air (m^2 s^-1)
     # eq 19 in Johnsen 2000
     # in cm2 s−1 , where T is absolute temperature, P the ambient pressure (atm)

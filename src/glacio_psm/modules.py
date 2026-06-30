@@ -216,6 +216,7 @@ def diffusion_length(depth,
                      sp,
                      thinning,
                      borehole_temperature,
+                     Tanalytic,
                      diffusion):
 
     # je propose de retirer le ind firn et plutôt donner un critère en terme de densité
@@ -226,6 +227,7 @@ def diffusion_length(depth,
     # soit 806 kg/m3
     # par construction, le sigma18 firn atteint déjà une valeur plateau après la densité de 806kg/m3
     # pas besoin de mettre à la main sigma18_firn_bottom
+    
     surf_temp_mean = np.nanmean(surf_temp)
     
     sp = np.mean(sp)
@@ -234,8 +236,8 @@ def diffusion_length(depth,
         sigma18_firn, sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
     
     elif diffusion == 'seasonal':
-        dt = time[1]-time[0]
-        Tanalytic = get_tanalytic(surf_temp,dt,20/365.25/24/3600)
+        #dt = time[1]-time[0]
+        #Tanalytic = get_tanalytic(surf_temp,dt,20/365.25/24/3600)
         sigma18_firn,sigmaD_firn = Diffusionlength_1D_seasonal(depth, rho, Tanalytic , sp, mean_accu)
     
     # icediffusion
@@ -252,4 +254,4 @@ def diffusion_length(depth,
     sigma18 = np.sqrt((sigma18_firn * thinning) ** 2 + (sigma_ice) ** 2)
     sigmaD = np.sqrt((sigmaD_firn * thinning) ** 2 + (sigma_ice) ** 2)
 
-    return sigma18, sigmaD
+    return sigma18, sigmaD, sigma18_firn,sigmaD_firn,sigma_ice
