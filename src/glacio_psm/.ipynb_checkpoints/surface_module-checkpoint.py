@@ -5,11 +5,12 @@ import numpy as np
 from glacio_psm.iso_physics import Dv
 from glacio_psm.iso_physics import Frac_eq
 from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
-from glacio_psm.temperature import get_tanalytic,CN_matrix,CN_step
+from glacio_psm.temperature import CN_matrix,CN_step
+#from glacio_psm.temperature import get_tanalytic
 import glacio_psm.isotopes as isotopes
 from glacio_psm.iso_physics import kdiff
 from tqdm.notebook import tqdm
-
+from glacio_psm.temperature import make_tanalytic_fast
 #===============================================================================================
 #SUBLIMATION AND METAMORPHISM:
 #===============================================================================================
@@ -18,9 +19,9 @@ from tqdm.notebook import tqdm
 def Deff(T, rho):
     rhoice = 917
 
-    Deff = Dv(T) * (3 / 2 * (1 - rho / rhoice) - 1 / 2)
+    #Deff = Dv(T) * (3 / 2 * (1 - rho / rhoice) - 1 / 2)
 
-    #Deff = Dv(T) # in the end we just use vapor diffusivity in air
+    Deff = Dv(T) # in the end we just use vapor diffusivity in air
 
     #Deff = Deff/10
     
@@ -91,7 +92,7 @@ def get_flux_OLD(cv,Deff,dz,dt = 3600):
     DeffD = Deff[:,2]
     deltacvD = get_flux_OLD_single(cvD,DeffD,dz,dt)
 
-    return np.stack([deltacv0,deltacv18O,deltacvD]).T
+    return deltacv0,deltacv18O,deltacvD
 
     
 def get_flux_OLD_single(cv, Deff, dz, dt=3600):
@@ -157,7 +158,8 @@ def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='defau
     # compute all the change of mass in the vapor
 
     # here equilibmodel determines the isotopic ratio of the interstitial vapor
-    # which dictates the isotopic flux
+    # which in turn determines the isotopic flux
+    
     cv, cv18O, cvD = initialize_vapor(tprofile, R18Osnow, RDsnow, equilibmodel)
 
     k18 = kdiff(kinemodel, '18', ndiff)
@@ -170,9 +172,10 @@ def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='defau
     rhomid = (rho[1:] + rho[:-1]) / 2
 
     deff = Deff(tprofilemid, rhomid)
+    
     deff = np.stack([deff]*3).T
-    deff[:,1]*=(1. - k18)
-    deff[:,2]*=(1. - kD)
+    deff[:,1] *= (1. - k18)
+    deff[:,2] *= (1. - kD)
 
     cv = np.stack([cv,cv18O,cvD]).T
 
@@ -180,8 +183,13 @@ def get_meta_flux(rho, R18Osnow, RDsnow, tprofile, dz, dt=3600, vapscheme='defau
     #deltacv18O = get_flux(cv18O, (1. - k18) * deff, dz, dt)
     #deltacvD = get_flux(cvD, (1. - kD) * deff, dz, dt)
 
+    # refaire un speed test à l'occasion car c'est pas clair si _new était plus
+    # rapide que _old étant donné les opérations de np.stack
     out = get_flux_new(cv,deff,dz,dt)
     deltacv,deltacv18O,deltacvD = out[:,0],out[:,1],out[:,2]
+
+    #deltacv,deltacv18O,deltacvD = get_flux_OLD(cv,deff,dz,dt)
+
     
     # now update the ice matrix
 
@@ -378,10 +386,7 @@ def sublimation_step(rho, R18Osnow, RDsnow, tsurf, TE, dz, R18Ovap=None, RDvap=N
     # M = mass vs depth at stempep i
     # alphaeq = equilibrium fractionation coefficient at surface
     # k = diffusion ratio coefficient
-
-    if np.max(TE / dz > rho) > 0:
-        print('warning, evaporation exceeded snow layer content')
-
+    
     Msnow0 = rho * dz
 
     R18Osf, RDsf = get_vapor_flux_Riso(R18Osnow, RDsnow, tsurf, R18Ovap, RDvap, h, ndiff, equilibmodel,kinemodel)
@@ -425,7 +430,6 @@ def sublimation_metamorphism(d18O,
                              metamorphism,
                              sublimation,
                              Tanalytic,
-                             Tanalyticfast,
                              Dtherm, # thermal diffusivity of snow
                              firn_temperature_profile = 'analytic',
                              Tamplitude_daily = 7.5,
@@ -510,6 +514,7 @@ def sublimation_metamorphism(d18O,
         R18O_array = np.full((len(time),surf_window_e),np.nan)
         RD_array = np.full((len(time),surf_window_e),np.nan)
         rho_array = np.full((len(time),surf_window_e),np.nan)
+        temp_array = np.full((len(time),surf_window_e),np.nan)
 
     # temperature solver runs at centimeter resolution
     # initialization relative to temperature
@@ -526,7 +531,12 @@ def sublimation_metamorphism(d18O,
         T0 = Tanalyticfast(temp_depth_array,0) # temperature profile at time 0 = analaytic solution
         Ti = T0 # initial conditions
         cnmatrix = CN_matrix(len(Ti),alpha)
-        
+
+    if run_meta and firn_temperature_profile == 'analytic':
+        # pre-evalutate the daily analytic temperature profiles
+        # and store the value in a numpy array
+        Tanalyticfast = make_tanalytic_fast(Tanalytic,
+                                            depth_array = meta_depth_array) 
     
 
     metabs = int(1e-2/res) # meta block size set at 1cm
@@ -558,8 +568,10 @@ def sublimation_metamorphism(d18O,
             # but this could change in the future
         
             if firn_temperature_profile == 'analytic':
-                tprofilei0 = Tanalyticfast(meta_depth_array,i*dt)
                 
+                #tprofilei0 = Tanalyticfast(meta_depth_array,i*dt)
+                tprofilei0 = Tanalyticfast(i*dt)
+
             elif firn_temperature_profile == 'numeric':
                 
                 Ti = CN_step(Ti,alpha,cnmatrix,tsurf[i],tbottom[i]) # use the analytic solution as boundary condition for the bottom                        
@@ -615,12 +627,12 @@ def sublimation_metamorphism(d18O,
             RDi = RD[metasli]
             rhoi = rho[metasli]
     
-            tprofilei = tprofilei0[:len(rhoi)]
+            tprofilei0 = tprofilei0[:len(rhoi)]
             
             if len(R18Oi) > 2*metabs:
             
                 for j,hh in enumerate(amplitudes):
-                    tprofilei = tprofilei + hh*np.exp(-meta_depth_array/dd4)[:len(rhoi)]
+                    tprofilei = tprofilei0 + hh*np.exp(-meta_depth_array/dd4)[:len(rhoi)]
                 
                     rhoi, R18Oi, RDi, mvapexcessi = meta_step_ba(rhoi,
                                                                R18Oi,
@@ -640,6 +652,11 @@ def sublimation_metamorphism(d18O,
     
             rho[metasli] = rhoi
 
+        if np.min(rho) < 0:
+            
+            print('warning, fluxes exceeded snow layer content')
+
+
         ### !!! Surface zone !!! ####
         #now save the master array from surface to bottom
         if save_surface:
@@ -648,6 +665,10 @@ def sublimation_metamorphism(d18O,
             R18O_array[i][:L] = np.array(R18O[surfsli])
             RD_array[i][:L] = np.array(RD[surfsli])
             rho_array[i][:L] = np.array(rho[surfsli])
+            #temp_array has length meta_depth_m
+            # and meta_depth_m>surf_depth_m so this should be ok
+            if run_meta: temp_array[i][:L] = np.array(tprofilei0[:L])
+
 
     if evap_flux is not None and sublimation == 'onestep':
         
@@ -671,7 +692,7 @@ def sublimation_metamorphism(d18O,
         dD_array = isotopes.R_to_delta(RD_array,'D')
     
     if save_surface:
-        return d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array
+        return d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array,temp_array
     else:
-        return d18O,dD,rho,None,None,None,None
+        return d18O,dD,rho,None,None,None,None,None
     

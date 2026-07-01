@@ -8,10 +8,106 @@ from glacio_psm.temperature import get_tanalytic
 from glacio_psm.density_profiles import DensityHL_we,Density_from_Snowpack,Density_from_rho_poly
 #from glacio_psm.diffusionlengths import Diffusionlength_OLD,Diffusionlength_ice_OLD
 from glacio_psm.diffusion_lengths import Diffusionlength_1D,Diffusionlength_1D_seasonal,Diffusionlength_ice
+from time import time as get_time
+from glacio_psm.surface_module import np_block_average #-> move to utils
 
 ##################################
 # we defined all subroutines in separate files and dive right in with the modules
 ##################################
+
+def interpolation(depth_raw_uncompacted,
+                      time_raw,
+                      rho_raw,
+                      d18O_raw,
+                      dD_raw,
+                      res,
+                      osp = 1e-4,
+                      method = 'numpy'):
+
+        # osp: over sampling, a fine value is required to resolve low accumulation
+        # events
+
+        #method: scipy (old version) to numpy (faster and simpler)
+        
+        time0 = get_time()
+
+        if method == 'numpy':
+
+            depthhires = np.arange(0, np.nanmax(depth_raw_uncompacted), osp)
+            
+            ind = np.digitize(depthhires,depth_raw_uncompacted)
+
+            bs = int(res/osp) # number of blocks to average in the oversampling
+            
+            d18O = np_block_average(d18O_raw[ind],bs)
+
+            dD = np_block_average(dD_raw[ind],bs)
+
+            #d17O etc...
+            
+            depositiontime = np_block_average(time_raw[ind],bs)
+
+            rho = np_block_average(rho_raw[ind],bs)
+
+            depth = depthhires[::bs][:len(d18O)]
+            
+
+        elif method == 'scipy':
+
+            # define a fine grid
+            # osp = 1e-4 # oversampling at 0.1mm is good for DC (low accu)
+            depthhires = np.arange(0, np.nanmax(depth_raw_uncompacted), osp)
+            
+            # define a regular grid
+            depth_uncompacted = np.arange(0,np.nanmax(depth_raw_uncompacted), res)
+        
+            #edit june 2026: moved nan check to the start of VFC
+            # with check on the input -> masks not necessary anymore
+            #mask_prec = ~np.isnan(d18O_raw)
+            #mask_prec = np.full(d18O_raw.shape,True)
+            
+            # depthbins = np.concatenate([depth,np.array([np.infty])])
+            depthbins = depth_uncompacted
+            
+            d18O_hires = scipy.interpolate.interp1d(depth_raw_uncompacted, 
+                                                    d18O_raw, kind='next',
+                                                    bounds_error=False,
+                                                    fill_value='extrapolate')(depthhires)
+            d18O = scipy.stats.binned_statistic(depthhires, d18O_hires, bins=depthbins)[0]
+            
+            dD_hires = scipy.interpolate.interp1d(depth_raw_uncompacted, dD_raw,
+                                                  kind='next', bounds_error=False,
+                                                  fill_value='extrapolate')(depthhires)
+            dD = scipy.stats.binned_statistic(depthhires, dD_hires, bins=depthbins)[0]
+            
+            depositiontime_hires = scipy.interpolate.interp1d(depth_raw_uncompacted,
+                                                              time_raw, kind='next',
+                                                              bounds_error=False,
+                                                    fill_value='extrapolate')(depthhires)
+            depositiontime = scipy.stats.binned_statistic(depthhires, depositiontime_hires, bins=depthbins)[0]
+            
+            rho_hires = scipy.interpolate.interp1d(depth_raw_uncompacted, rho_raw,
+                                                   kind='next', bounds_error=False,
+                                                    fill_value='extrapolate')(depthhires)
+            rho = scipy.stats.binned_statistic(depthhires, rho_hires, bins=depthbins)[0]
+            
+            depth = depthbins[:-1]
+            # now depth_interp is an _equidistant_ depth in _uncompacted snow_ at resolution @res_output
+            
+            # cleaning
+            #mask_nan = ~np.isnan(d18O)
+            #d18O = d18O[mask_nan]
+            #dD = dD[mask_nan]
+            #depositiontime = depositiontime[mask_nan]
+            #depth = depth[mask_nan]
+            #rho = rho[mask_nan]
+    
+        #print('interpolation took {:.2E} s'.format(get_time()-time0))
+
+        return depth,depositiontime,rho,d18O,dD
+
+
+
 
 def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
     # new version to work in uncompacted snow instead of water equivalent (21 may 2026 Adrien)
@@ -67,7 +163,8 @@ def densification(depositiontime,
                   mean_accu,
                   param_logaccu,
                   res):
-
+    time0 = get_time()
+    
     if rho_profil is None:
         # RHO modélisé => ajouter modification dûes au metamorphism
         if rho_profil_model == 'HL':
@@ -104,6 +201,8 @@ def densification(depositiontime,
     rho = rho[mask_nan]
     depth = depth[mask_nan]
 
+    #print('Densification took {:.2E} s'.format(get_time()-time0))
+    
     return depositiontime, depth, d18O, dD, rho
 
 def thinning_basic(depth_even):
@@ -219,6 +318,8 @@ def diffusion_length(depth,
                      Tanalytic,
                      diffusion):
 
+    time0 = get_time()
+    
     # je propose de retirer le ind firn et plutôt donner un critère en terme de densité
     # -
     # At the close–off depth, the process of diffusion in the vapor phase ceases. After ρ ≥ ρice, self diffusion takes place in the solid phase.etc.. (Gkinis 2017)
@@ -253,5 +354,7 @@ def diffusion_length(depth,
     # total diffusion
     sigma18 = np.sqrt((sigma18_firn * thinning) ** 2 + (sigma_ice) ** 2)
     sigmaD = np.sqrt((sigmaD_firn * thinning) ** 2 + (sigma_ice) ** 2)
+    
+    #print('Diffusion length took {:.2E} s'.format(get_time()-time0))
 
     return sigma18, sigmaD, sigma18_firn,sigmaD_firn,sigma_ice

@@ -101,7 +101,10 @@ def Diffuse_record_1D_noloop(dX, sigma, N=5):
     # it that case (diffusion of 1km long+ icecores and longer diffusion lengths)
     # it might be worth combining diffuse_record with a cm scale block average first
     # (or simply fallback to the for loop version)
-    
+
+    if dX.dtype != sigma.dtype:
+        print('type dX = {0}, type sigma = {1}'.format(dX.dtype,sigma.dtype))
+        
     assert dX.dtype == sigma.dtype
 
     #sigma = sigma/reso # meter to unitless

@@ -1,6 +1,7 @@
 import numpy as np
 import scipy
-
+from tqdm.notebook import tqdm
+import time
 # routines for working with temperature profiles:
 # crank nicolson solver for temperature and analytic solution for temperature profiles
 
@@ -32,20 +33,51 @@ def CN_step(T,alpha,cnmatrix,a,b):
     out = np.linalg.solve(cnmatrix,RHS)
     return out
 
-def make_tanalytic_fast(Tanalytic,dt,depth_array = np.arange(0,20,1e-3)):
+
+def make_tanalytic_fast(Tanalytic,depth_array = np.arange(0,5.,1e-3),dt=None):
     # since Tanalytic is by definition yearly periodic
     # it is overkill to call again for different years
     # this wrapper than will save the temperature profile for each timestep
     # in the first year, and store a (1year x depth) array of temperature profiles
 
     #Tanalytic = get_tanalytic(tsurf,dt,D)
-    
+    if dt is None:
+        dt = 24*3600 # daily
+        
     Tprofile_array = np.full((int(365.25*24*3600/dt),len(depth_array)),np.nan)
     
-    print(Tprofile_array.shape)
-    
+    #print(Tprofile_array.shape)
+    #print('initialize temperature profile fast')
+    #for i in tqdm(range(len(Tprofile_array))):
     for i in range(len(Tprofile_array)):
+        tt = i*dt
+        Tprofile_array[i] = Tanalytic(depth_array,tt)
         
+    def Tanalytic(tt):
+        i = int(tt/dt)%len(Tprofile_array) # bring back the index to a timestamp in the first year
+        # the default behaviour of numpy interp is to fill the array at depth
+        # with the last value which will be the good behaviour at depth (t constant after a certain depth)
+        return Tprofile_array[i]
+
+    return Tanalytic
+
+def make_tanalytic_fast_OLD(Tanalytic,depth_array = np.arange(0,5.,1e-3),dt=None):
+    # since Tanalytic is by definition yearly periodic
+    # it is overkill to call again for different years
+    # this wrapper than will save the temperature profile for each timestep
+    # in the first year, and store a (1year x depth) array of temperature profiles
+
+    #Tanalytic = get_tanalytic(tsurf,dt,D)
+    if dt is None:
+        dt = 24*3600 # daily
+        
+    Tprofile_array = np.full((int(365.25*24*3600/dt),len(depth_array)),np.nan)
+        
+    #print(Tprofile_array.shape)
+    #print('initialize temperature profile fast')
+    #for i in tqdm(range(len(Tprofile_array))):
+    for i in range(len(Tprofile_array)):
+
         tt = i*dt
         Tprofile_array[i] = Tanalytic(depth_array,tt)
         
@@ -58,7 +90,8 @@ def make_tanalytic_fast(Tanalytic,dt,depth_array = np.arange(0,20,1e-3)):
     return Tanalytic
         
 # analytic t profile
-def get_tanalytic(tsurf, dt, D):
+def get_tanalytic(tsurf, dt, D,showdetails=False):
+    time0 = time.time()
     # tsurf: time series of surface temperature
     # dt: timestep in seconds
     # D: diffusivity in m2/s
@@ -80,12 +113,16 @@ def get_tanalytic(tsurf, dt, D):
     # m = [0,  21,   42  , 63 ,7670]
 
     # get indices of yearly, 6monthly 4monthly and daily cycles
-    if dt <= 6 * 3600:  # if timestep are 6-hourly (or lower):
-        counts = [0, 1, 2, 3, 365.25]
-    else:
-        # don't try to extract a daily cycle if the resolution is only daily...
-        counts = [0, 1, 2, 3]
-
+    #if dt <= 6 * 3600:  # if timestep are 6-hourly (or lower):
+    #    counts = [0, 1, 2, 3, 365.25]
+    #else:
+    #    # don't try to extract a daily cycle if the resolution is only daily...
+    #    counts = [0, 1, 2, 3]
+    
+    #counts = [0, 1, 2, 3] # constant, yearly, 6-monthly and 4-monthly
+    
+    counts = [0, 1, 2] # constant, yearly and 6-monthly
+    
     m = [np.argmin(np.abs(xf * 24 * 365.25 * 3600 - count)) for count in counts]
 
     aacst = np.abs(yf[0]) / N  # constant coefficient
@@ -94,8 +131,9 @@ def get_tanalytic(tsurf, dt, D):
     aaim = [2 * np.imag(yf[mi]) / N for mi in m[1:]]  # imaginary part of fourier coeffs
     dd = [np.sqrt(2 * D / wwi) for wwi in ww]  # skin temperature width
 
-    print(np.concatenate([['inf'], np.round(1 / xf[m][1:] / 24 / 3600, 2)]))
-    print(dd)
+    if showdetails:
+        print('period targets and match for tsurf_analytic (units of per year)',counts,np.concatenate([np.round((np.array(ww)/2./np.pi)*24*3600*365.25,6)]))
+        print('skin depths for each periods (m)',np.round(dd,2))
 
     # define a function from these coefficients:
     def Tanalytic(zz, tt):
@@ -114,5 +152,7 @@ def get_tanalytic(tsurf, dt, D):
     #    # suggested value is the depth of the daily cycle (around 8-9cm)
     #    # in the future, an exponential penetration should be used instead of a lienar fit
     #    return (zz < zmin) * ((zz / zmin) * (Tanalytic(zmin, ti) - tsurf[ti]) + tsurf[ti]) + (zz >= zmin) * Tanalytic(zz, ti)
-
+    
+    #print('compute tanalytic took: {0} s'.format(time.time()-time0))
+    
     return Tanalytic
