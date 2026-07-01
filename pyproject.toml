@@ -13,3 +13,5 @@ dependencies = [
     "tqdm>=4.69.0",
     "xarray>=2024.7.0",
 ]
+
+scripts.make_vfc = "glacio_psm.main:main"
