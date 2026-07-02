@@ -6,8 +6,6 @@ import datetime as dt
 import time as tm
 import pandas as pd
 
-print('Hello world')
-
 def convert_to_datetime(timestamp_dates):
     res = dt.datetime(1900, 1, 1)
     if ~np.isnan(timestamp_dates):
@@ -66,11 +64,11 @@ precipdD = precipdD_LMDZ.squeeze()
 sp = sp_LMDZ.squeeze()
 
 #convert into ndarray
-temp = temp.values
-prec = prec.values
-precipd18O = precipd18O.values
-precipdD = precipdD.values
-sp = sp.values
+temp = temp.values.astype('float64')
+prec = prec.values.astype('float64')
+precipd18O = precipd18O.values.astype('float64')
+precipdD = precipdD.values.astype('float64')
+sp = sp.values.astype('float64')
 
 
 evap_DC = evap_DC.values*2*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
@@ -92,7 +90,8 @@ depth, time, d18O, dD, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=None))
+    rho_profil='HL'))
+
 dexc = dD - 8 * d18O
 
 depth_diff, time, d18O_diff, dD_diff, rho = (
@@ -104,8 +103,9 @@ depth_diff, time, d18O_diff, dD_diff, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=None,
+    rho_profil='HL',
     diffusion='seasonal'))
+
 dexc_diff = dD_diff - 8 * d18O_diff
 
 depth_meta, time, d18O_meta, dD_meta, rho = (
@@ -117,7 +117,7 @@ depth_meta, time, d18O_meta, dD_meta, rho = (
     # precipdD=precipdD,
     res = 1e-3,
     sp=sp,
-    rho_profil=None,
+    rho_profil='HL',
     metamorphism = 'timeloop',
     firn_temperature_profile = 'analytic',
     diffusion='seasonal'))
@@ -152,7 +152,7 @@ print(f"Temps écoulé : {elapsed_time} secondes")
 fig,ax = plt.subplots()
 
 plt.title('isotopic signal vs Depth')
-plt.plot(depth, d18O, label='interm. + compaction')
+plt.plot(depth, d18O, label='interm. + compaction',alpha=.5)
 plt.plot(depth_diff, d18O_diff, label='interm. + compaction + diffusion')
 plt.plot(depth_meta, d18O_meta, label='interm. + compaction + diffusion + meta')
 
@@ -163,7 +163,7 @@ plt.legend()
 fig,ax = plt.subplots()
 
 plt.title('isotopic signal vs Depth')
-plt.plot(depth, dexc, label='interm. + compaction')
+plt.plot(depth, dexc, label='interm. + compaction',alpha=.5)
 plt.plot(depth_diff, dexc_diff, label='interm. + compaction + diffusion')
 plt.plot(depth_meta, dexc_meta, label='interm. + compaction + diffusion + meta')
 

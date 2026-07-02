@@ -1,6 +1,6 @@
 import numpy as np
 import scipy
-import matplotlib.pyplot as plt
+import pandas as pd
 
 # from fontTools.misc.cython import returns
 import glacio_psm.init_snowpack as snow_pack
@@ -104,7 +104,7 @@ def interpolation(depth_raw_uncompacted,
     
         #print('interpolation took {:.2E} s'.format(get_time()-time0))
 
-        return depth,depositiontime,rho,d18O,dD
+        return depositiontime,depth,rho,d18O,dD
 
 
 
@@ -152,66 +152,96 @@ def stratigraphic_noise(d18O_interp, noise_scale_m, noise_level, res):
 # but is it orthodox to have an input that can have different types?
 
 def densification(depositiontime,
-                  depthwe,
                   d18O,
                   dD,
                   rho,
                   rho_profil,
-                  rho_surf_mean,
-                  rho_profil_model,
+                  #rho_profil_model,
                   surf_temp_mean,
                   mean_accu,
                   param_logaccu,
                   res):
-    time0 = get_time()
     
-    if rho_profil is None:
-        # RHO modélisé => ajouter modification dûes au metamorphism
-        if rho_profil_model == 'HL':
-            print('HL')
-            depth_snow, rho = DensityHL_we(depthwe, rho_surf_mean, surf_temp_mean,
-                                                   mean_accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
-        elif rho_profil_model == 'SP':
+    time0 = get_time()
 
-            depth_snow, rho = Density_from_Snowpack(depthwe, surf_temp_mean - 273.15,
+    #mean rho surface possibly updated by surface processes
+    #here our hypothesis is that snow falls with a fixed density
+    #and only evaporation modulates this mean density in the near surface
+    #maybe not even true...
+    
+    rho_surf_mean = np.nanmean(rho)
+    
+    # the first step is to convert uncompacted snow (rho surface)
+    # into snow water equivalent
+    # (one day we'll figure out a clean way to deal with depth[0] = 0)
+    
+    rhomid = (rho[1:]+rho[:-1])/2 # mid-point
+    depthwe = np.concatenate([[0.],np.cumsum(np.full(len(rhomid), res) * rhomid)]) / 997.
+
+    # uneven water equivalent grid
+    osp = 1e-4
+    # define a fine water equivalent grid
+
+    #d18O[ind] is the isotopic value associated to each point in this fine grid
+    #next we define snow layer bins and just count how many point of the even water bin
+    #fall in each snow bin and with which (isotopic) weight.
+    #and therefore we should bin depthsnow[ind] and d18O[ind] in regular snow bins
+    #depthwe = np.array(depthwehires)
+    if False: #subsample
+        depthwehires = np.arange(0,max(depthwe),osp)
+        ind = np.digitize(depthwehires,depthwe)
+        depthwe = depthwehires
+    else: # no subsample
+        ind = np.arange(len(d18O))
+    #print(ind[-100:])
+        
+    if type(rho_profil) == str and rho_profil == 'HL':
+        # RHO modélisé => ajouter modification dûes au metamorphism
+        print('HL')
+        depth_snow, rho = DensityHL_we(depthwe, rho_surf_mean, surf_temp_mean,
+                                               mean_accu)  # depth snow is just the mapping from we to snow,  not equidistant yet
+    elif type(rho_profil) == str and rho_profil == 'snowpack':
+
+        depth_snow, rho = Density_from_Snowpack(depthwe, surf_temp_mean - 273.15,
                                                             rho_surf_mean,param_logaccu)
 
-    elif rho_profil is not None :  # we apply a polynomial model of densification
+    elif type(rho_profil) == list:  # we apply a polynomial model of densification
         rho_profil[-1] = rho_surf_mean
         depth_snow, rhod = Density_from_rho_poly(depthwe, rho_profil)
 
     # we now regroup the array according to snow depth calculated from res_output
     # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
-
+    
     depth_bins = np.arange(0, np.nanmax(depth_snow) + res, res)  # now we are in 1mm resolution in SNOW
 
-    d18O = scipy.stats.binned_statistic(depth_snow, d18O, bins=depth_bins)[0]
-    dD = scipy.stats.binned_statistic(depth_snow, dD, bins=depth_bins)[0]
-    depositiontime = scipy.stats.binned_statistic(depth_snow, depositiontime, bins=depth_bins)[0]
-    rho = scipy.stats.binned_statistic(depth_snow, rho, bins=depth_bins)[0]
+    d18O = scipy.stats.binned_statistic(depth_snow, d18O[ind], bins=depth_bins)[0]
+    dD = scipy.stats.binned_statistic(depth_snow, dD[ind], bins=depth_bins)[0]
+    depositiontime = scipy.stats.binned_statistic(depth_snow, depositiontime[ind], bins=depth_bins)[0]
+    rho = scipy.stats.binned_statistic(depth_snow, rho[ind], bins=depth_bins)[0]
 
-    depth = depth_bins[
-        :-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
-
-    # cleaning
-    mask_nan = ~np.isnan(depositiontime)
-    d18O = d18O[mask_nan]
-    dD = dD[mask_nan]
-    depositiontime = depositiontime[mask_nan]
-    rho = rho[mask_nan]
-    depth = depth[mask_nan]
+    depth = depth_bins[:-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
+    # silencing these cleaning steps because they might cause depth to be non regular
+    if True:
+        # cleaning
+        mask_nan = ~np.isnan(depositiontime)
+        d18O = d18O[mask_nan]
+        dD = dD[mask_nan]
+        depositiontime = depositiontime[mask_nan]
+        rho = rho[mask_nan]
+        depth = depth[mask_nan]
 
     #print('Densification took {:.2E} s'.format(get_time()-time0))
-    
-    return depositiontime, depth, d18O, dD, rho
+    return  depositiontime,depth, d18O, dD, rho
 
 def thinning_basic(depth_even):
     H = np.max(depth_even)
     tA = depth_even
-    thining = H * (1 - np.exp(-tA / H)) / depth_even
-    return thining
+    thinning = np.full(len(depth_even),np.nan)
+    thinning[depth_even>0] = H * (1 - np.exp(-tA[depth_even>0] / H)) / depth_even[depth_even>0]
+    thinning[0] = 1.
+    return thinning
 
-def thinning_basic2(depth_even,maxdepth = 3000.):
+def thinning_simple(depth_even,maxdepth = 3000.):
     # a basic exponential thinning that reaches near zero at 3000 depth
     #H = np.max(depth_even)
     H = maxdepth
@@ -220,68 +250,74 @@ def thinning_basic2(depth_even,maxdepth = 3000.):
     thinning = (1 - tA/H)+(1-np.exp(-tA / H))*0.03
     return thinning
 
-def thinning_new(depositiontime,
+def thinning(depositiontime, # proposition
              depth,
              d18O,
              dD,
              rho,
              thinning_profil):
-
-    # everything that has been calculated so far lives in a world without thinning
-    # the given thinning profile will reduce the width of layers at depth
-    # if borehole temperature is given as an input, it is given in thinned depth -> no need to process
     
+    if type(thinning_profil) == str and thinning_profil == 'basic':
+        
+        # Thinning is calculated  from the top to the bottom through a basic model
+        # since thinning will reduce the depth, starting with a depth profile
+        # of the unthinned depth is a good overshoot
+        
+        depth_thinned0 = depth
+        thinning = thinning_basic(depth_thinned0)
 
-    try:
+    if type(thinning_profil) == str and thinning_profil == 'simple':
+        
+        depth_thinned0 = depth
+        thinning = thinning_simple(depth_thinned0)
 
-        if thinning_profil == True:
-            # Thinning is calculated  from the top to the bottom through a basic model
+    elif type(thinning_profil) == pd.Series:
+        
+        #thinning_profil is given as a Series with depth (in m) in the index
+        depth_thinned0 = thinning_profil.index.values
+        thinning = thinning_profil.values
 
-            thinning = thinning_basic(depth)
-            thinning[0] = 1.  #
+    thinning2 = (thinning[1:]+thinning[:-1])/2
+    
+    depth_unthinned = np.concatenate([[0],np.cumsum(np.diff(depth_thinned0)*1/thinning2)])
 
-            borehole_temperature = np.full(np.shape(thinning),surf_temp_mean)
+    # now we have the correspondance between unthinned depth and thinning
+    # we can interpolate it on our actual depth axis
+    
+    thinning_to_apply = np.interp(depth, depth_unthinned, thinning)  # thinning to apply to our profiles
+    thinning_to_apply2 = (thinning_to_apply[1:]+thinning_to_apply[:-1])/2
 
-    except:
-        thinning = scipy.interpolate.interp1d(thinning_profil.depth, thinning_profil.thinning,
-                                              kind='linear', bounds_error=False,
-                                              fill_value="nan")(depth)
-        borehole_temperature = scipy.interpolate.interp1d(thinning_profil.depth, thinning_profil.temperature,kind='linear', bounds_error=False,fill_value="nan")(depth) + 273.15
+    depth_thinned = np.concatenate([[0],np.cumsum(np.diff(depth)*thinning_to_apply2)])
+    
+    # now we want to put depth_thinned back on a regular grid
+    res = np.diff(depth)[0]
+    newdepth = np.arange(0,np.nanmax(depth_thinned),res)
+    depth_bins = np.concatenate([newdepth, [np.inf]]) 
 
-    # Apply the thinning to data series.
-
-    thickness_full = np.diff(depth)
-    thickness_full = np.concatenate([[0], thickness_full])  # final resolution
-    thickness_full = thickness_full / thinning  # final resolution unthinned
-    depth_unthinned = np.cumsum(thickness_full)  # depth of icecore unthinned
-    thinning_to_apply = np.interp(depth, depth_unthinned, thinning)  # thinning to apply to
-
-    thickness_full = np.diff(depth)
-    thickness_full = np.concatenate([[0], thickness_full])  # final resolution
-    thickness_full = thickness_full * thinning_to_apply
-    depth_thinned = np.cumsum(thickness_full)
-    # now we are in 1mm resolution in SNOW
-
-    depth_bins = np.concatenate([depth, [np.inf]])  # just a way to have the right length in the binning step
-
+    # do an simple binning average for now
+    # maybe we should also consider density for each layer to properly weight isotopes
+    # but keep it simple
+    
+    rho = scipy.stats.binned_statistic(depth_thinned, rho, bins=depth_bins)[0]
     d18O = scipy.stats.binned_statistic(depth_thinned, d18O, bins=depth_bins)[0]
     dD = scipy.stats.binned_statistic(depth_thinned, dD, bins=depth_bins)[0]
     depositiontime = scipy.stats.binned_statistic(depth_thinned, depositiontime, bins=depth_bins)[0]
-    rho = scipy.stats.binned_statistic(depth_thinned, rho, bins=depth_bins)[0]
-
+    
+    thinning_out = np.interp(newdepth,depth_thinned,thinning_to_apply)
+    
+    # cleaning is not required if the bins a well defined
     # cleaning
     mask_nan = ~np.isnan(depositiontime)
     d18O = d18O[mask_nan]
     dD = dD[mask_nan]
     depositiontime = depositiontime[mask_nan]
     rho = rho[mask_nan]
-    depth = depth[mask_nan]
-    thinning = thinning[mask_nan]
-    borehole_temperature = borehole_temperature[mask_nan]
-
-    return depositiontime, depth, d18O, dD, rho, thinning, borehole_temperature
+    newdepth = newdepth[mask_nan]
+    thinning_out = thinning_out[mask_nan]
     
-def thinning(depositiontime,
+    return depositiontime, newdepth, d18O, dD, rho, thinning_out
+    
+def thinning_previous(depositiontime,
              depth,
              d18O,
              dD,
@@ -352,7 +388,6 @@ def diffusion_length_OLD(depth,
     sigma18_firn, sigmaD_firn = Diffusionlength_OLD(depth, rho, surf_temp_mean, sp, mean_accu)
     #sigma18_firn,sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
     
-    #plt.plot(depth,sigma18_firn)
     
     #ind_firn = ~np.isnan(sigma18_firn)
     #sigma18_firn_bottom = sigma18_firn[ind_firn][-1]
@@ -368,7 +403,6 @@ def diffusion_length_OLD(depth,
     # sigma_ice is the same for all isotopes
     sigma_ice,sigma_ice = Diffusionlength_ice_OLD(depth, thinning, borehole_temperature, dt)
     sigma_ice = Diffusionlength_ice_OLD(rho, thinning, borehole_temperature, dt)
-    #plt.plot(depth,sigma_ice)
     
     # total diffusion
     sigma18 = np.sqrt((sigma18_firn * thinning) ** 2 + (sigma_ice) ** 2)
@@ -417,8 +451,8 @@ def diffusion_length(depth,
     dt = np.concatenate([[dt[0]], dt])
     
     # sigma_ice is the same for all isotopes
+    #print(thinning)
     sigma_ice = Diffusionlength_ice(rho,thinning, borehole_temperature, dt)
-    #plt.plot(depth,sigma_ice)
 
     
     # total diffusion

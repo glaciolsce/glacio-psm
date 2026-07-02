@@ -116,6 +116,8 @@ def Diffuse_record_1D_noloop(dX, sigma, N=5):
     imax = int(N * max(sigma))
 
     relran = np.arange(-imax, imax + 1, dtype=dtype)
+    
+    sigma0 = np.array(sigma)
 
     sigma = np.where(sigma == 0, np.nan, sigma)  # ignore lines with sigma = 0 to avoid 1/0 error.
 
@@ -139,9 +141,9 @@ def Diffuse_record_1D_noloop(dX, sigma, N=5):
     norm = np.sum(ker, axis=1)
 
     dX_diff = np.sum(dXX * ker, axis=1) / norm
-
-    dX_diff = np.where(sigma == 0, dX, dX_diff)  # where sigma is zero, just restore the initial value
-
+    
+    dX_diff = np.where(sigma0 == 0., dX, dX_diff)  # where sigma is zero, just restore the initial value
+    
     return dX_diff
 
 

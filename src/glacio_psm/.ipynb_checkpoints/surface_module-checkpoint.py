@@ -434,10 +434,11 @@ def sublimation_metamorphism(d18O,
                              firn_temperature_profile = 'analytic',
                              Tamplitude_daily = 7.5,
                              save_surface = False,
-                             progressbar = False): # +-7.5K for the daily cycle at Dome C in summer
+                             output_format = None): # +-7.5K for the daily cycle at Dome C in summer
     kinemodel = 'Merlivat'
 
-    
+    progressbar = (output_format == 'full') # if output is full, show progress bar
+
     # we go through the timeloop in isotopic ratios
     R18O = isotopes.delta_to_R(d18O, '18')
     RD = isotopes.delta_to_R(dD, 'D')
@@ -540,9 +541,10 @@ def sublimation_metamorphism(d18O,
     
 
     metabs = int(1e-2/res) # meta block size set at 1cm
-    metabs = 1
-    if run_meta:
-        print('meta blocksize set to {0} with {1} resolution'.format(metabs,res))
+    metabs = 1 # meta block size set at resolution (more intense if res = 1mm
+    
+    #if run_meta:
+    #    print('meta blocksize set to {0} with {1} resolution'.format(metabs,res))
 
     # indices to iterate over in the time loop
     

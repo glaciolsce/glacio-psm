@@ -132,11 +132,11 @@ precipdD = precipdD_LMDZ.squeeze()
 sp = sp_LMDZ.squeeze()
 
 #convert into ndarray
-temp = temp.values
-prec = prec.values
-precipd18O = precipd18O.values
-precipdD = precipdD.values
-sp = sp.values
+temp = temp.values.astype('float64')
+prec = prec.values.astype('float64')
+precipd18O = precipd18O.values.astype('float64')
+precipdD = precipdD.values.astype('float64')
+sp = sp.values.astype('float64')
 
 evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
@@ -284,7 +284,6 @@ NW_range = [2]
 
 for i in NW_range:
 
-    print(i)
     fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
     for ax in ax_fig:
         ax.set_box_aspect(1)  # chaque subplot devient carré
@@ -490,7 +489,7 @@ depth, time, d18O, dD, rho = (
     evap_flux=evap_DC,
     metamorphism='timeloop',
     sublimation='timeloop',
-    rho_profil=None))
+    rho_profil='HL')) # Herron-Langway densification
 
 x = depth
 y = d18O
@@ -555,7 +554,7 @@ depth, time, d18O, dD, rho = (
     temp,
     prec,
     res = res,
-    rho_profil=None,
+    rho_profil='HL',
     #diffusion = 'mean',
     diffusion = 'seasonal',
     sp=sp,
