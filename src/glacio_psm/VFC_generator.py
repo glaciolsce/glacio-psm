@@ -64,8 +64,8 @@ def Virtual_Firn_Core_generator_1D(time,
     :param mixing_scale_m: scalar: width of the mixing surface layer (in m)
     :param rho_profil: None, 'HL' , 'snowpack', or polynomial (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
-    :param thinning_profil: [None, 'basic', 'simple', files] None uses thinning of 1 everywhere (no thinning), string point to simple function substitutes, files is panda series with depth index (m), 1 col thinning(1 - 0),
-    :param borehole_temperature: [None, files], None uses the mean of surface temperature panda series with depth index (m), 1 col temperature (°C),
+    :param thinning_profil: [None, 'basic', 'simple', files] None uses thinning of 1 everywhere (no thinning), string points to simple function substitutes, files is panda series with depth index (m), 1 col thinning(1 - 0),
+    :param borehole_temperature: [None, files], None uses the mean of surface temperature files is a panda series with depth index (m), 1 col temperature (°C),
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
     # surface flux parameters
     :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
@@ -307,7 +307,7 @@ def Virtual_Firn_Core_generator_1D(time,
     elif type(borehole_temperature) == pd.Series:
         
         btdepth = borehole_temperature.index.values
-        bt = borehole_temperature.values
+        bt = borehole_temperature.values+273.15 # classically given in Celcius
         borehole_temp = np.interp(depth,btdepth,bt)
         
     # =======================================================================================
@@ -391,7 +391,7 @@ def VFC_wrapper(time,surf_temp,
                    mixing_scale_m = 0,
                    rho_profil = 'HL',
                    thinning_profil = None,
-                   borehole_temp = None,
+                   borehole_temperature = None,
                    domaine  = 'Ant',
                    diffusion=False,
                    evap_flux = None,
@@ -427,6 +427,7 @@ def VFC_wrapper(time,surf_temp,
                                    rho_profil = rho_profil,
                                    #rho_profil_model = rho_profil_model,
                                    thinning_profil = thinning_profil,
+                                   borehole_temperature = borehole_temperature,
                                    domaine  = domaine,
                                    diffusion = diffusion,
                                    evap_flux = evap_flux,
