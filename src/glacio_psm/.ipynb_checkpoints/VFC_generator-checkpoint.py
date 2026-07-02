@@ -65,7 +65,7 @@ def Virtual_Firn_Core_generator_1D(time,
     :param rho_profil: None, 'HL' , 'snowpack', or polynomial (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
     :param thinning_profil: [None, 'basic', 'simple', files] None uses thinning of 1 everywhere (no thinning), string point to simple function substitutes, files is panda series with depth index (m), 1 col thinning(1 - 0),
-    :param borehole_temperature: ['mean', files], 'mean' uses the mean of surface temperature panda series with depth index (m), 1 col temperature (°C),
+    :param borehole_temperature: [None, files], None uses the mean of surface temperature panda series with depth index (m), 1 col temperature (°C),
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
     # surface flux parameters
     :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
