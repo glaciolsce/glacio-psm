@@ -8,22 +8,14 @@ from glacio_psm.VFC_generator import Virtual_Firn_Core_generator_1D
 DEPTH_OUTPUT = np.arange(0, 20, 0.05)
 
 
-def run_single_latlon_computation(
-    lat: float, lon: float, time, surf_temp, precip_amount, **kwargs
-):
+def run_single_latlon_computation(lat: float, lon: float, time, *args, **kwargs):
     try:
         print(f"{time.shape=}")
-        print(f"{surf_temp.shape=}")
-        print(f"{precip_amount.shape=}")
 
         output = Virtual_Firn_Core_generator_1D(
             time,
-            surf_temp,
-            precip_amount,
-            # res=1e-1,
+            *args,
             depth_output=DEPTH_OUTPUT,
-            # domaine="Ant",
-            # diffusion="seasonal",
             **kwargs,
         )
 
@@ -54,6 +46,7 @@ def _validate_data_var(ds: xr.Dataset, var_name: str, description: str) -> None:
             f"Variable: {var_name} with {description} must be present in the xrrray.Dataset"
         )
 
+
 # generate_in_parallel -> xr.Dataset
 # generate_in_parallel -> None; -> write the files directly to the disk?
 def generate_from_dataset(
@@ -64,8 +57,6 @@ def generate_from_dataset(
 ) -> xr.Dataset:
     # Make sure all variables are there
     _validate_data_var(input_data, "precip", "total precipitation")
-    # _validate_data_var(input_data, "precipd18", "")  # TODO: this is optional
-    # _validate_data_var(input_data, "precipdD", "")  # TODO: this is optional
     _validate_data_var(input_data, "psol", "surface pressure")
     _validate_data_var(input_data, "tsol", "surface temperature")
 
@@ -86,6 +77,10 @@ def generate_from_dataset(
                 time,
                 input_data.tsol[:, lat, lon],
                 input_data.precip[:, lat, lon],
+                # TODO:adding precipd18 derails everything!
+                # Error: cannot reindex or align along dimension 'time' because the (pandas) index has duplicate values
+                # input_data.precipd18[:, lat, lon],
+                # input_data.precipdD[:, lat, lon],
                 **kwargs,
             )
             for lat in range(len(lats))
@@ -144,6 +139,7 @@ def generate_from_dataset(
             print(f"{num_completed}/{len(futures)} latlon done")
 
     print(f"{output_ds=}")
+    return output_ds
 
 
 def _prepare_output_dataset(
