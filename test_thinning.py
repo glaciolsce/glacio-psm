@@ -16,8 +16,8 @@ import datetime
 #===============================================================
 print("LOAD DATA")
 
-#path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
-path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+# path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -85,8 +85,6 @@ evap_DC0 = evap_DC.values*2*3600*24 #passage en kg.m2.day (factor 2 is a correct
 
 
 N = 25
-#N = 500
-N = 5
 
 
 #convert into ndarray

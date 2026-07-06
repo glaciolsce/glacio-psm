@@ -8,7 +8,8 @@ import nitime
 import matplotlib.pyplot as plt
 # from scipy.interpolate import interp1d
 import pandas as pd
-import matplotlib as mpl
+import time as tm
+# import matplotlib as mpl
 
 #===================================================================
 
@@ -89,8 +90,8 @@ def logsmooth_python(psd, f, dflog=0.005):
     return psd_smooth
 
 #===================================================================
-#path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
-path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+# path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -156,116 +157,17 @@ noise_scale_m = 0
 NW_range = [2]
 rho_profil = [0, 350]
 #===================================================================
-# thinning_file = pd.read_excel('C:/Users/cleroy/Documents/Thinning_temp_EDC.xlsx')
-#
-# start = pd.to_datetime(time_LMDZ[0]).year
-# end = pd.to_datetime(time_LMDZ[-1]).year
-#
-# n_years = end - start + 1  # = 46
-# factor = int(500000 / n_years)
-#
-# prec = np.tile(prec, factor)
-# temp = np.tile(temp, factor)
-# precipd18O = np.tile(precipd18O, factor)
-# precipdD = np.tile(precipdD, factor)
-#
-# time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
-#===================================================================
-# Test de thining
-#===================================================================
-# depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
-#     VFC_generator.Virtual_Firn_Core_generator_1D(
-#     time_in, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, d18_from_temp=True,
-#     rho_profil=None, thinning_profil=None))
-#
-# plt.figure(1)
-# plt.plot(depth, d18O_from_temp_diff, label='basic thinning model and borehole temp = cte')
-# plt.figure(2)
-# plt.plot(depth, sigma18)
-# # plt.plot(depth, sigma18_ice, label='ice')
-# # plt.plot(depth, sigma18_firn, label='firn')
-# plt.legend()
-# # #===================================================================
-# # # Test de thining
-# # #===================================================================
-# depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD =(
-#     VFC_generator.Virtual_Firn_Core_generator_1D(
-#     time_in, temp, prec, precipd18O, precipdD, sp, noise_level, noise_scale, depth_comput, d18_from_temp=True,
-#     rho_profil=None, thinning_profil=thinning_file))
-#
-# plt.figure(1)
-# plt.plot(depth, d18O_from_temp_diff, label='thinning model from AL')
-# plt.ylabel('d18')
-# plt.xlabel('depth (m)')
-# # plt.plot(depth, sigma18_ice, label='ice')
-# # plt.plot(depth, sigma18_firn, label='firn')
-# plt.legend()
-#
-# plt.show()
-#
-# plt.figure(3)
-# plt.plot(depth, sigma18)
-# plt.ylabel('d18')
-# plt.xlabel('depth (m)')
-# # plt.plot(depth, sigma18_ice, label='ice')
-# # plt.plot(depth, sigma18_firn, label='firn')
-# plt.legend()
-
-
-# #===============================================================================
-# #VFC
-# #===============================================================================
-
-# x = time_in
-# y = temp
-#
-# i = 2.5
-#
-# fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-# for ax in ax_fig:
-#     ax.set_box_aspect(1)  # chaque subplot devient carré
-# ax = ax_fig[0]
-#
-# nan_mask = ~np.isnan(y)
-#
-# ax.plot(x[nan_mask], y[nan_mask],
-#          color='red')
-#
-# ax.set_xlabel('Depth (m s.e.)')
-# ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.legend()
-# ax.spines['top'].set_visible(False)
-# ax.spines['right'].set_visible(False)
-#
-# frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (time_in[1] - time_in[0]), detrend=True, NW=i)
-#
-# psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-#
-# ax = ax_fig[1]
-#
-# ax.loglog(frequencies, psd_smooth, linewidth=2, label="climatic signal", color='red')
-# ax.set_xlabel('Frequency (1/m)')
-# ax.set_ylabel('PSD')
-# ax.spines['top'].set_visible(False)
-# ax.spines['right'].set_visible(False)
-# plt.tight_layout()
-# plt.legend()
-# plt.savefig("figure_1_a.pdf",
-#             format='pdf',
-#             dpi=300,
-#             bbox_inches='tight')
-
-
 
 res = 1e-2
 
-# #============================================================================
-# #Temperature at cte precip
-# #============================================================================
+#============================================================================
+#Temperature at cte precip
+#============================================================================
 print("TEMPERATURE AT CONSTANT PRECIP")
 
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
+# start_time = tm.time()
 
 depth, time, d18O, dD, rho = (
     VFC_generator.Virtual_Firn_Core_generator_1D(
@@ -274,6 +176,10 @@ depth, time, d18O, dD, rho = (
     prec_cte,
     res = res,
     sp=sp))
+
+# end_time = tm.time()
+# elapsed_time = end_time - start_time
+# print(f"Temps écoulé : {elapsed_time} secondes")
 
 x = depth
 y = d18O
@@ -562,7 +468,8 @@ depth, time, d18O, dD, rho = (
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
     metamorphism='timeloop',
-    sublimation='timeloop'))
+    sublimation='timeloop',
+    measurement_noise = [0.5, 0.7]))
 
 
 x = depth
@@ -626,7 +533,7 @@ for i in NW_range:
 # end = pd.to_datetime(time_LMDZ[-1]).year
 #
 # n_years = end - start + 1  # = 46
-# factor = int(40000 / n_years)
+# factor = int(15000 / n_years)
 #
 # prec = np.tile(prec, factor)
 # temp = np.tile(temp, factor)
@@ -644,20 +551,41 @@ for i in NW_range:
 # #     time_in, temp, prec, precipd18O, precipdD,  0.5, 2, depth_comput, sp, d18_from_temp=True,
 # #     rho_profil=None, evap=evap_DC, metamorphism=True, thinning_profil=thinning_file))
 #
-# depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = (
+# # depth, time, d18O, dD, rho = (
+# #     VFC_generator.Virtual_Firn_Core_generator_1D(
+# #     time_in,
+# #     temp,
+# #     prec,
+# #     res = res,
+# #     diffusion = 'mean',
+# #     sp=sp,
+# #     noise_level=0.5,
+# #     noise_scale_m=2e-2,
+# #     evap_flux=evap_DC,
+# #     metamorphism='mockup',
+# #     sublimation='onestep',
+# #     firn_temperature_profile='analytic',
+# #     thinning_profil = thinning_file))
+#
+# depth, time, d18O, dD, rho = (
 #     VFC_generator.Virtual_Firn_Core_generator_1D(
 #     time_in,
 #     temp,
 #     prec,
-#     depth_comput = depth_comput,
+#     res = res,
+#     diffusion = 'seasonal',
 #     sp=sp,
 #     noise_level=0.5,
 #     noise_scale_m=2e-2,
 #     evap_flux=evap_DC,
-#     thinning_profil = thinning_file))
+#     metamorphism='timeloop',
+#     sublimation='timeloop',
+#     firn_temperature_profile='analytic',
+#     thinning_profil = thinning_file,
+#     output_format='vfc'))
 #
 # x = depth
-# y = d18O_from_temp_diff
+# y = d18O
 #
 # for i in NW_range:
 #
@@ -675,7 +603,7 @@ for i in NW_range:
 #
 #     ax.set_xlabel('Depth (m s.e.)')
 #     ax.set_ylabel('δ¹⁸O (per mil)')
-#     ax.set_xlim([625, 628])
+#     ax.set_xlim([300, 303])
 #     ax.set_ylim([-70, -42])
 #     ax.legend()
 #     ax.spines['top'].set_visible(False)

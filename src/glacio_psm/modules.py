@@ -250,74 +250,74 @@ def thinning_simple(depth_even,maxdepth = 3000.):
     thinning = (1 - tA/H)+(1-np.exp(-tA / H))*0.03
     return thinning
 
-def thinning(depositiontime, # proposition
-             depth,
-             d18O,
-             dD,
-             rho,
-             thinning_profil):
+# def thinning(depositiontime, # proposition
+#              depth,
+#              d18O,
+#              dD,
+#              rho,
+#              thinning_profil):
+#
+#     if type(thinning_profil) == str and thinning_profil == 'basic':
+#
+#         # Thinning is calculated  from the top to the bottom through a basic model
+#         # since thinning will reduce the depth, starting with a depth profile
+#         # of the unthinned depth is a good overshoot
+#
+#         depth_thinned0 = depth
+#         thinning = thinning_basic(depth_thinned0)
+#
+#     if type(thinning_profil) == str and thinning_profil == 'simple':
+#
+#         depth_thinned0 = depth
+#         thinning = thinning_simple(depth_thinned0)
+#
+#     elif type(thinning_profil) == pd.Series:
+#
+#         #thinning_profil is given as a Series with depth (in m) in the index
+#         depth_thinned0 = thinning_profil.index.values
+#         thinning = thinning_profil.values
+#
+#     thinning2 = (thinning[1:]+thinning[:-1])/2
+#
+#     depth_unthinned = np.concatenate([[0],np.cumsum(np.diff(depth_thinned0)*1/thinning2)])
+#
+#     # now we have the correspondance between unthinned depth and thinning
+#     # we can interpolate it on our actual depth axis
+#
+#     thinning_to_apply = np.interp(depth, depth_unthinned, thinning)  # thinning to apply to our profiles
+#     thinning_to_apply2 = (thinning_to_apply[1:]+thinning_to_apply[:-1])/2
+#
+#     depth_thinned = np.concatenate([[0],np.cumsum(np.diff(depth)*thinning_to_apply2)])
+#
+#     # now we want to put depth_thinned back on a regular grid
+#     res = np.diff(depth)[0]
+#     newdepth = np.arange(0,np.nanmax(depth_thinned),res)
+#     depth_bins = np.concatenate([newdepth, [np.inf]])
+#
+#     # do an simple binning average for now
+#     # maybe we should also consider density for each layer to properly weight isotopes
+#     # but keep it simple
+#
+#     rho = scipy.stats.binned_statistic(depth_thinned, rho, bins=depth_bins)[0]
+#     d18O = scipy.stats.binned_statistic(depth_thinned, d18O, bins=depth_bins)[0]
+#     dD = scipy.stats.binned_statistic(depth_thinned, dD, bins=depth_bins)[0]
+#     depositiontime = scipy.stats.binned_statistic(depth_thinned, depositiontime, bins=depth_bins)[0]
+#
+#     thinning_out = np.interp(newdepth,depth_thinned,thinning_to_apply)
+#
+#     # cleaning is not required if the bins a well defined
+#     # cleaning
+#     mask_nan = ~np.isnan(depositiontime)
+#     d18O = d18O[mask_nan]
+#     dD = dD[mask_nan]
+#     depositiontime = depositiontime[mask_nan]
+#     rho = rho[mask_nan]
+#     newdepth = newdepth[mask_nan]
+#     thinning_out = thinning_out[mask_nan]
+#
+#     return depositiontime, newdepth, d18O, dD, rho, thinning_out
     
-    if type(thinning_profil) == str and thinning_profil == 'basic':
-        
-        # Thinning is calculated  from the top to the bottom through a basic model
-        # since thinning will reduce the depth, starting with a depth profile
-        # of the unthinned depth is a good overshoot
-        
-        depth_thinned0 = depth
-        thinning = thinning_basic(depth_thinned0)
-
-    if type(thinning_profil) == str and thinning_profil == 'simple':
-        
-        depth_thinned0 = depth
-        thinning = thinning_simple(depth_thinned0)
-
-    elif type(thinning_profil) == pd.Series:
-        
-        #thinning_profil is given as a Series with depth (in m) in the index
-        depth_thinned0 = thinning_profil.index.values
-        thinning = thinning_profil.values
-
-    thinning2 = (thinning[1:]+thinning[:-1])/2
-    
-    depth_unthinned = np.concatenate([[0],np.cumsum(np.diff(depth_thinned0)*1/thinning2)])
-
-    # now we have the correspondance between unthinned depth and thinning
-    # we can interpolate it on our actual depth axis
-    
-    thinning_to_apply = np.interp(depth, depth_unthinned, thinning)  # thinning to apply to our profiles
-    thinning_to_apply2 = (thinning_to_apply[1:]+thinning_to_apply[:-1])/2
-
-    depth_thinned = np.concatenate([[0],np.cumsum(np.diff(depth)*thinning_to_apply2)])
-    
-    # now we want to put depth_thinned back on a regular grid
-    res = np.diff(depth)[0]
-    newdepth = np.arange(0,np.nanmax(depth_thinned),res)
-    depth_bins = np.concatenate([newdepth, [np.inf]]) 
-
-    # do an simple binning average for now
-    # maybe we should also consider density for each layer to properly weight isotopes
-    # but keep it simple
-    
-    rho = scipy.stats.binned_statistic(depth_thinned, rho, bins=depth_bins)[0]
-    d18O = scipy.stats.binned_statistic(depth_thinned, d18O, bins=depth_bins)[0]
-    dD = scipy.stats.binned_statistic(depth_thinned, dD, bins=depth_bins)[0]
-    depositiontime = scipy.stats.binned_statistic(depth_thinned, depositiontime, bins=depth_bins)[0]
-    
-    thinning_out = np.interp(newdepth,depth_thinned,thinning_to_apply)
-    
-    # cleaning is not required if the bins a well defined
-    # cleaning
-    mask_nan = ~np.isnan(depositiontime)
-    d18O = d18O[mask_nan]
-    dD = dD[mask_nan]
-    depositiontime = depositiontime[mask_nan]
-    rho = rho[mask_nan]
-    newdepth = newdepth[mask_nan]
-    thinning_out = thinning_out[mask_nan]
-    
-    return depositiontime, newdepth, d18O, dD, rho, thinning_out
-    
-def thinning_previous(depositiontime,
+def thinning(depositiontime,
              depth,
              d18O,
              dD,
