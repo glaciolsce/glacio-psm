@@ -64,8 +64,6 @@ def glacio_psm_1D(time,
     :param rho_profil: None, 'HL' , 'snowpack', or polynomial (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
     :param thinning_profil: [None, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
-    :param thinning_profil: [None, 'basic', 'simple', files] None uses thinning of 1 everywhere (no thinning), string points to simple function substitutes, files is panda series with depth index (m), 1 col thinning(1 - 0),
-    :param borehole_temperature: [None, files], None uses the mean of surface temperature files is a panda series with depth index (m), 1 col temperature (°C),
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
     # surface flux parameters
     :param evap_flux: 1D ndarray: evaporation flux in kg.m-2.day-1. NB: if evap_flux = None, sublimation is disabled
@@ -301,24 +299,6 @@ def glacio_psm_1D(time,
                                                                                             thinning_profil,
                                                                                             surf_temp_mean)
     print('done STEP 5')
-        depositiontime, depth, d18O, dD, rho, thinning = mod.thinning(depositiontime,
-                                                                      depth,
-                                                                      d18O,
-                                                                      dD,
-                                                                      rho,
-                                                                      thinning_profil)
-
-    if borehole_temperature is None:
-
-        # take mean temperature of the surface
-
-        borehole_temp = np.full(np.shape(depth),surf_temp_mean)
-
-    elif type(borehole_temperature) == pd.Series:
-
-        btdepth = borehole_temperature.index.values
-        bt = borehole_temperature.values+273.15 # classically given in Celcius
-        borehole_temp = np.interp(depth,btdepth,bt)
 
     # =======================================================================================
     # STEP 6 diffusion
@@ -439,7 +419,7 @@ def VFC_wrapper(time,surf_temp,
         time_in = time.astype('int64') // 1e9
         
     # run virtual firn core generator with full output
-    output = Virtual_Firn_Core_generator_1D(time_in,
+    output = glacio_psm_1D(time_in,
                                    surf_temp,
                                    precip_amount,
                                    precipd18O = precipd18O,
