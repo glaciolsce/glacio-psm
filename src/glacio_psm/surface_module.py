@@ -9,7 +9,8 @@ from glacio_psm.temperature import CN_matrix,CN_step
 #from glacio_psm.temperature import get_tanalytic
 import glacio_psm.isotopes as isotopes
 from glacio_psm.iso_physics import kdiff
-from tqdm.notebook import tqdm
+# from tqdm.notebook import tqdm
+from tqdm import tqdm
 from glacio_psm.temperature import make_tanalytic_fast
 #===============================================================================================
 #SUBLIMATION AND METAMORPHISM:
@@ -529,7 +530,8 @@ def sublimation_metamorphism(d18O,
         #temperature at depth of 5 meters is approximated with the analytic solution
         tbottom = Tanalytic(max(temp_depth_array),np.arange(len(tsurf))*dt)
     
-        T0 = Tanalyticfast(temp_depth_array,0) # temperature profile at time 0 = analaytic solution
+        # T0 = Tanalyticfast(temp_depth_array,0) # temperature profile at time 0 = analaytic solution
+        T0 = make_tanalytic_fast(temp_depth_array,0)
         Ti = T0 # initial conditions
         cnmatrix = CN_matrix(len(Ti),alpha)
 

@@ -17,7 +17,7 @@ import xarray as xr
 import matplotlib.pyplot as plt
 
 #TODO: default value pour sp et depth_comput
-def Virtual_Firn_Core_generator_1D(time,
+def glacio_psm_1D(time,
                                    surf_temp,
                                    precip_amount,
                                    precipd18O = None,
@@ -28,18 +28,17 @@ def Virtual_Firn_Core_generator_1D(time,
                                    noise_scale_m = 0,
                                    mixing_scale_m = 0,
                                    rho_profil = 'HL',
-                                   #rho_profil_model = 'HL',
                                    domaine  = 'Ant',
                                    thinning_profil = None,
-                                   borehole_temperature = None,
                                    diffusion=False,
                                    evap_flux = None,
                                    metamorphism=None,
                                    sublimation = None,
                                    save_surface = False,
                                    firn_temperature_profile = 'analytic',
-                                   Tamplitude_daily = 7.5,
-                                   res = None, # why call it "res_output" if its the working res?
+                                   Tamplitude_daily = 7.5, #à tester avec 0 pour eteindre le cycle saisonnier
+                                   measurement_noise = None,
+                                   res = None,
                                    depth_output = None,
                                    output_format = 'vfc',
                                    ):
@@ -64,6 +63,7 @@ def Virtual_Firn_Core_generator_1D(time,
     :param mixing_scale_m: scalar: width of the mixing surface layer (in m)
     :param rho_profil: None, 'HL' , 'snowpack', or polynomial (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
+    :param thinning_profil: [None, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
     :param thinning_profil: [None, 'basic', 'simple', files] None uses thinning of 1 everywhere (no thinning), string points to simple function substitutes, files is panda series with depth index (m), 1 col thinning(1 - 0),
     :param borehole_temperature: [None, files], None uses the mean of surface temperature files is a panda series with depth index (m), 1 col temperature (°C),
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
@@ -78,6 +78,7 @@ def Virtual_Firn_Core_generator_1D(time,
     :param firn_temperature_profile: string: 'analytic' or 'numeric' : which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower. Dont use numeric with hourly output, it will be too slow.
     :param Tamplitude_daily: float. Amplitude of the daily cycle for the sublimation and metamorphism processes. Only used if dt = 24*3600 s (daily). 
     # computation grid parameters
+    :param measurement_noise: None, [float, float]. std deviation associated to measurement of d18 or dD
     :param res: scalar: working resolution for ice core computations
     # output parameters
     :param depth_output: 1D ndarray: depth array with the final resolution of the core (in meter)
@@ -136,7 +137,7 @@ def Virtual_Firn_Core_generator_1D(time,
             sublimation = 'timeloop'
             print("Warning: evap_flux was given -> sublimation changed to 'timeloop'")
     
-    print('accu: ',mean_accu)
+    print('accu (mm of we): ',mean_accu)
 
     surf_temp_mean = np.nanmean(surf_temp)
 
@@ -147,8 +148,8 @@ def Virtual_Firn_Core_generator_1D(time,
        precipdD = (8-0.78)*precipd18O-28
 
     if res is None and depth_output is None:
-        #print('no resolution specified, fall back to 1mm')
-        res = 1e-3
+        #print('no resolution specified, fall back to 1cm')
+        res = 1e-2
         
     elif depth_output is not None:
         # for now depth_output is assumed to be an equidistant array
@@ -205,9 +206,9 @@ def Virtual_Firn_Core_generator_1D(time,
                                                      d18O_raw,
                                                      dD_raw,
                                                      res,
-                                                     osp = 1e-4, # oversampling
+                                                     osp = res/10, # oversampling
                                                      method = 'numpy')
-    #print('done')
+    print('done STEP 2')
     # =======================================================================================
     # STEP 3.1 POST DEPOSITION: mixing layer
     # =======================================================================================
@@ -233,8 +234,8 @@ def Virtual_Firn_Core_generator_1D(time,
     # =======================================================================================
     # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
-    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array,temp_array = surfmod.sublimation_metamorphism(d18O, 
-                                                            dD, rho, depth, 
+    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array,temp_array = surfmod.sublimation_metamorphism(d18O,
+                                                            dD, rho, depth,
                                                             time, 
                                                             surf_temp,
                                                             depth_raw_uncompacted, 
@@ -248,6 +249,7 @@ def Virtual_Firn_Core_generator_1D(time,
                                                             save_surface = save_surface,
                                                             output_format = output_format)
 
+    print('done STEP 3')
     # =======================================================================================
     # STEP 4 densification
     # =======================================================================================
@@ -274,23 +276,31 @@ def Virtual_Firn_Core_generator_1D(time,
                                                        mean_accu,
                                                        param_logaccu,
                                                        res)
-
+    print('done STEP 4')
     # =======================================================================================
-    # STEP 5 thinning & borehole temperature
+    # STEP 5 thinning
     # =======================================================================================
 
-    # Borehole temperature
-    # todo add 'basic' similar to thinning
-    # (borehole temp increasing downward might have a big effect of ice Diffusivity)
-
-    # Thinning
-    
     if thinning_profil is None:
-        
+        # # Thinning is None => Thinning = 1 => No thinning
+        # thinning_profil = pd.DataFrame({
+        #     "depth": depth,
+        #     "thinning": np.ones(len(depth)),
+        #     "temperature": np.zeros(len(depth))
+        # })
         thinning = np.ones(len(depth))
+        borehole_temperature = np.full(np.shape(thinning), surf_temp_mean)
 
     else:
 
+        depositiontime, depth, d18O, dD, rho, thinning, borehole_temperature = mod.thinning(depositiontime,
+                                                                                            depth,
+                                                                                            d18O,
+                                                                                            dD,
+                                                                                            rho,
+                                                                                            thinning_profil,
+                                                                                            surf_temp_mean)
+    print('done STEP 5')
         depositiontime, depth, d18O, dD, rho, thinning = mod.thinning(depositiontime,
                                                                       depth,
                                                                       d18O,
@@ -298,20 +308,20 @@ def Virtual_Firn_Core_generator_1D(time,
                                                                       rho,
                                                                       thinning_profil)
 
-    if borehole_temperature is None: 
-        
+    if borehole_temperature is None:
+
         # take mean temperature of the surface
-        
+
         borehole_temp = np.full(np.shape(depth),surf_temp_mean)
 
     elif type(borehole_temperature) == pd.Series:
-        
+
         btdepth = borehole_temperature.index.values
         bt = borehole_temperature.values+273.15 # classically given in Celcius
         borehole_temp = np.interp(depth,btdepth,bt)
-        
+
     # =======================================================================================
-    # STEP 5 diffusion
+    # STEP 6 diffusion
     # =======================================================================================
 
     if diffusion:
@@ -325,7 +335,7 @@ def Virtual_Firn_Core_generator_1D(time,
                                                    mean_accu,
                                                    sp,
                                                    thinning,
-                                                   borehole_temp,
+                                                   borehole_temperature,
                                                    Tanalytic,
                                                    diffusion)
         
@@ -336,9 +346,24 @@ def Virtual_Firn_Core_generator_1D(time,
     
     else:
         # do nothing and just create empty arrays as dummy output
-        sigma18,sigmaD, sigma18_firn,sigmaD_firn,sigma_ice = [np.full(len(d18O),np.nan)]*5
-    
-    # ===================================================================================================================================
+        sigma18, sigmaD, sigma18_firn, sigmaD_firn, sigma_ice = [np.full(len(d18O),np.nan)]*5
+
+    print('done STEP 6')
+
+    # =======================================================================================
+    # STEP 7 Measurement Noise
+    # =======================================================================================
+
+    if measurement_noise :
+        measurement_noise_d18 = measurement_noise[0]
+        measurement_noise_dD = measurement_noise[1]
+
+        d18O = np.random.normal(d18O, measurement_noise_d18)
+        dD = np.random.normal(dD, measurement_noise_dD)
+
+        print('done STEP 7')
+
+   # ===================================================================================================================================
         
     # Fill output arrays:
     # So far we have only used the resolution of depth_comput to determine the working resolution of our routines
@@ -370,10 +395,10 @@ def Virtual_Firn_Core_generator_1D(time,
     if output_format == 'full':
         
         return (depth, depositiontime, d18O, dD, rho, 
-               sigma18,sigmaD,sigma18_firn,sigmaD_firn,sigma_ice,
-               precip_amount,precipd18O,precipdD,
+               sigma18, sigmaD, sigma18_firn, sigmaD_firn, sigma_ice,
+               precip_amount, precipd18O, precipdD,
                surf_depth,d18O_array,dD_array,rho_array,temp_array,
-               thinning,borehole_temp)
+               thinning,borehole_temperature)
         
     elif output_format == 'vfc':
         

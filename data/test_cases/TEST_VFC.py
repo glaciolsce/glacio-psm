@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from glacio_psm import VFC_generator
+from glacio_psm import glacio_psm
 import pandas as pd
 from glacio_psm.utils import utils
 

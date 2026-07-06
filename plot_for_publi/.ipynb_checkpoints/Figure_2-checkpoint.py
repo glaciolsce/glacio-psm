@@ -1,6 +1,6 @@
 import xarray as xr
 import numpy as np
-from glacio_psm import VFC_generator
+from glacio_psm import glacio_psm
 import scipy.stats
 import nitime
 import matplotlib.pyplot as plt
