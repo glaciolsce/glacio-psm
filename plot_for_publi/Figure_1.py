@@ -1,6 +1,6 @@
 import xarray as xr
 import numpy as np
-from glacio_psm import VFC_generator
+from glacio_psm import glacio_psm
 # from src.utils import utils
 # from scipy.signal import welch
 import scipy.stats
