@@ -5,8 +5,6 @@ import xarray as xr
 
 from glacio_psm.glacio_psm import glacio_psm_1D
 
-DEPTH_OUTPUT = np.arange(0, 20, 0.05)
-
 
 def run_single_latlon_computation(lat: float, lon: float, time, *args, **kwargs):
     try:
@@ -15,7 +13,7 @@ def run_single_latlon_computation(lat: float, lon: float, time, *args, **kwargs)
         output = glacio_psm_1D(
             time,
             *args,
-            depth_output=DEPTH_OUTPUT,
+            # depth_output=kwargs["depth_output"],
             **kwargs,
         )
 
@@ -52,6 +50,8 @@ def _validate_data_var(ds: xr.Dataset, var_name: str, description: str) -> None:
 def generate_from_dataset(
     input_data: xr.Dataset,
     *args,
+    depth_output: np.ndarray,
+    output_format: str = "vfc",
     num_processes: int = 4,
     **kwargs,
 ) -> xr.Dataset:
@@ -65,7 +65,7 @@ def generate_from_dataset(
 
     # If we use a single dataset
     output_ds = _prepare_output_dataset(
-        time, lats, lons, DEPTH_OUTPUT, output_format=kwargs["output_format"]
+        time, lats, lons, depth_output, output_format=output_format
     )
     # If not, prepare one dataset for each variable?
     with concurrent.futures.ProcessPoolExecutor(max_workers=num_processes) as executor:
@@ -81,6 +81,8 @@ def generate_from_dataset(
                 # Error: cannot reindex or align along dimension 'time' because the (pandas) index has duplicate values
                 # input_data.precipd18[:, lat, lon],
                 # input_data.precipdD[:, lat, lon],
+                depth_output=depth_output,
+                output_format=output_format,
                 **kwargs,
             )
             for lat in range(len(lats))
@@ -88,7 +90,6 @@ def generate_from_dataset(
         ]
 
         num_completed = 0
-        output_format = kwargs["output_format"]
         for future in concurrent.futures.as_completed(futures):
             if output_format == "vfc":
                 # Result depth is not used
