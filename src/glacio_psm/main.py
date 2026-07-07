@@ -4,7 +4,7 @@ from time import time_ns
 
 import xarray as xr
 
-from glacio_psm.vfc import generate_from_dataset
+from glacio_psm.parallel import generate_from_dataset
 
 
 def float_or_slice(values: list[float], arg_name: str) -> float | slice:
