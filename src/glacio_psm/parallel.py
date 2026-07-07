@@ -1,4 +1,6 @@
 import concurrent.futures
+import time as tm
+import traceback
 
 import numpy as np
 import xarray as xr
@@ -6,36 +8,56 @@ import xarray as xr
 from glacio_psm.glacio_psm import glacio_psm_1D
 
 
-def run_single_latlon_computation(lat: float, lon: float, time, *args, **kwargs):
-    try:
-        print(f"{time.shape=}")
+def compute_over_latlon(
+    lat: float, lon: float, time: np.ndarray, *args, output_format: str, **kwargs
+):
+    """Compute glacio_psm_1D over a single lat-lon point.
 
+    This function accepts either scalars or Numpy ndarrays, just as glacio_psm_1D would.
+
+    Args:
+        lat: latitude of the point
+        lon: longitude of the point
+        time: array of timestamps
+        *args, **kwargs: all arguments passed to glacio_psm_1D
+
+    Returns:
+        tuple: lat/lon of computed point, elapsed time in seconds, and
+               a short (vfc, 5 items) or long (full, 20 items) collection of
+               glacio_psm_1D result variables.
+    """
+    t0 = tm.time()
+    try:
         output = glacio_psm_1D(
             time,
             *args,
-            # depth_output=kwargs["depth_output"],
             **kwargs,
         )
-
-        # Validate output
-        if kwargs["output_format"] == "vfc" and len(output) != 5:
-            raise RuntimeError(
-                f"Output format vfc should return tuple of size 5, instead of {len(output)}"
-            )
-        elif kwargs["output_format"] == "full" and len(output) != 20:
-            raise RuntimeError(
-                f"Output format full should return tuple of size 20, instead of {len(output)}"
-            )
-
-        for a in output:
-            if a is not None:
-                print(f"output array: {a.shape=}")
-            else:
-                print("NULL")
-        return lat, lon, *output
+        _validate_output(output, output_format)
+        elapsed_time = tm.time() - t0
+        return lat, lon, elapsed_time, *output
     except Exception as e:
-        print(f"Latlon calculation ({lat},{lon}) failed: {e}")
-        return None
+        print(f"Failure while computing over point (idx_lat={lat}, idx_lon={lon}): {e}")
+        traceback.print_exc()
+
+
+def _validate_output(outputs: tuple, format: str) -> None:
+    """Validate output of the computation over lat-lon point.
+
+    Args:
+        outputs:
+        format: 
+    Raises:
+        RuntimeError: if the output data is invalid
+    """
+    if format == "vfc" and len(outputs) != 5:
+        raise RuntimeError(
+            f"Output format vfc should return tuple of size 5, instead of {len(outputs)}"
+        )
+    elif format == "full" and len(outputs) != 20:
+        raise RuntimeError(
+            f"Output format full should return tuple of size 20, instead of {len(outputs)}"
+        )
 
 
 def _validate_data_var(ds: xr.Dataset, var_name: str, description: str) -> None:
@@ -45,9 +67,7 @@ def _validate_data_var(ds: xr.Dataset, var_name: str, description: str) -> None:
         )
 
 
-# generate_in_parallel -> xr.Dataset
-# generate_in_parallel -> None; -> write the files directly to the disk?
-def generate_from_dataset(
+def compute_over_dataset(
     input_data: xr.Dataset,
     *args,
     depth_output: np.ndarray,
@@ -71,16 +91,16 @@ def generate_from_dataset(
     with concurrent.futures.ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
             executor.submit(
-                run_single_latlon_computation,
+                compute_over_latlon,
                 lat,
                 lon,
                 time,
                 input_data.tsol[:, lat, lon],
                 input_data.precip[:, lat, lon],
-                # TODO:adding precipd18 derails everything!
+                # TODO:adding precipd18O and/or percipD results in an error
                 # Error: cannot reindex or align along dimension 'time' because the (pandas) index has duplicate values
-                # input_data.precipd18[:, lat, lon],
-                # input_data.precipdD[:, lat, lon],
+                # precipd18O=input_data.precipd18[:, lat, lon],
+                # precipdD=input_data.precipdD[:, lat, lon],
                 depth_output=depth_output,
                 output_format=output_format,
                 **kwargs,
@@ -93,11 +113,14 @@ def generate_from_dataset(
         for future in concurrent.futures.as_completed(futures):
             if output_format == "vfc":
                 # Result depth is not used
-                lat, lon, _, depositiontime, d18O, dD, rho = future.result()
+                idx_lat, idx_lon, elapsed_time, _, depositiontime, d18O, dD, rho = (
+                    future.result()
+                )
             elif output_format == "full":
                 (
-                    lat,
-                    lon,
+                    idx_lat,
+                    idx_lon,
+                    elapsed_time,
                     _,  # Result depth is not used
                     depositiontime,
                     d18O,
@@ -124,22 +147,25 @@ def generate_from_dataset(
                     borehole_temp,
                 ) = future.result()
 
-            output_ds.depositiontime[lat, lon, :] = depositiontime
-            output_ds.d18O[lat, lon, :] = d18O
-            output_ds.dD[lat, lon, :] = dD
-            output_ds.rho[lat, lon, :] = rho
+            output_ds.depositiontime[idx_lat, idx_lon, :] = depositiontime
+            output_ds.d18O[idx_lat, idx_lon, :] = d18O
+            output_ds.dD[idx_lat, idx_lon, :] = dD
+            output_ds.rho[idx_lat, idx_lon, :] = rho
             if output_format == "full":
-                output_ds.sigma18[lat, lon, :] = sigma18
-                output_ds.sigmaD[lat, lon, :] = sigmaD
-                output_ds.sigma18_firn[lat, lon, :] = sigma18_firn
-                output_ds.sigmaD_firn[lat, lon, :] = sigmaD_firn
-                output_ds.sigma_ice[lat, lon, :] = sigma_ice
-                output_ds.thinning[lat, lon, :] = thinning
-                output_ds.borehole_temp[lat, lon, :] = borehole_temp
+                output_ds.sigma18[idx_lat, idx_lon, :] = sigma18
+                output_ds.sigmaD[idx_lat, idx_lon, :] = sigmaD
+                output_ds.sigma18_firn[idx_lat, idx_lon, :] = sigma18_firn
+                output_ds.sigmaD_firn[idx_lat, idx_lon, :] = sigmaD_firn
+                output_ds.sigma_ice[idx_lat, idx_lon, :] = sigma_ice
+                output_ds.thinning[idx_lat, idx_lon, :] = thinning
+                output_ds.borehole_temp[idx_lat, idx_lon, :] = borehole_temp
             num_completed += 1
-            print(f"{num_completed}/{len(futures)} latlon done")
+            print(
+                f"Completed {num_completed}/{len(futures)} latlon point "
+                f"(lat={output_ds.lat[idx_lat]:.2f}, lon={output_ds.lon[idx_lon]:.2f}) "
+                f"in {elapsed_time:.3f}s"
+            )
 
-    print(f"{output_ds=}")
     return output_ds
 
 

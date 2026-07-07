@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from glacio_psm.parallel import generate_from_dataset
+from glacio_psm.parallel import compute_over_dataset
 
 
 def float_or_slice(values: list[float], arg_name: str) -> float | slice:
@@ -64,7 +64,7 @@ def main():
         raise ValueError("Output depth must consists 3-float range: START END STEP")
 
     # Prepare additional arguments.
-    # In order, to not duplicate default values of Virtual_Firn_Core_generator_1D,
+    # In order, to not duplicate default values of glacio_psm_1D,
     # an optional argument is passed only if it was specifyed in the CLI.
     opt_args = {}
 
@@ -76,7 +76,7 @@ def main():
     _add_if_not_none("rho_surface", args.surface_density)
 
     t0 = time_ns()
-    generate_from_dataset(
+    compute_over_dataset(
         dataset,
         output_format=args.output_format,
         depth_output=np.arange(*args.output_depth),
