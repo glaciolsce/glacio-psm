@@ -3,7 +3,7 @@ import concurrent.futures
 import numpy as np
 import xarray as xr
 
-from glacio_psm.VFC_generator import Virtual_Firn_Core_generator_1D
+from glacio_psm.glacio_psm import glacio_psm_1D
 
 DEPTH_OUTPUT = np.arange(0, 20, 0.05)
 
@@ -12,7 +12,7 @@ def run_single_latlon_computation(lat: float, lon: float, time, *args, **kwargs)
     try:
         print(f"{time.shape=}")
 
-        output = Virtual_Firn_Core_generator_1D(
+        output = glacio_psm_1D(
             time,
             *args,
             depth_output=DEPTH_OUTPUT,
@@ -91,13 +91,13 @@ def generate_from_dataset(
         output_format = kwargs["output_format"]
         for future in concurrent.futures.as_completed(futures):
             if output_format == "vfc":
-                lat, lon, depth, depositiontime, d18O, dD, rho = future.result()
+                # Result depth is not used
+                lat, lon, _, depositiontime, d18O, dD, rho = future.result()
             elif output_format == "full":
                 (
                     lat,
                     lon,
-                    # Depth shape
-                    depth,
+                    _,  # Result depth is not used
                     depositiontime,
                     d18O,
                     dD,
