@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from glacio_psm.parallel import compute_over_dataset
+from glacio_psm.parallel import compute_on_latlon_domain
 
 
 def float_or_slice(values: list[float], arg_name: str) -> float | slice:
@@ -76,7 +76,7 @@ def main():
     _add_if_not_none("rho_surface", args.surface_density)
 
     t0 = time_ns()
-    compute_over_dataset(
+    compute_on_latlon_domain(
         dataset,
         output_format=args.output_format,
         depth_output=np.arange(*args.output_depth),
