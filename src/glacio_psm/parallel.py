@@ -71,10 +71,10 @@ def compute_on_latlon_domain(
                 compute_over_latlon_point,
                 lat,
                 lon,
-                time,
+                time=time,
                 # Required variables
-                input_ds.tsol[:, lat, lon],
-                input_ds.precip[:, lat, lon],
+                surf_temp=input_ds.tsol[:, lat, lon],
+                precip_amount=input_ds.precip[:, lat, lon],
                 # Optional variables
                 precipd18O=input_ds.precipd18[:, lat, lon]
                 if "precipd18" in input_ds
@@ -117,7 +117,7 @@ def compute_on_latlon_domain(
                     precip_amount,
                     precipd18O,
                     precipdD,
-                    # Null?
+                    # Surface data is not returned for the moment
                     surf_depth,
                     d18O_array,
                     dD_array,
