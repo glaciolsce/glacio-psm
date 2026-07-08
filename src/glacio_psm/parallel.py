@@ -60,11 +60,12 @@ def compute_on_latlon_domain(
     # Convert time
     time = input_ds.time.values.astype("int64") // 1_000_000_000
 
-    # If we use a single dataset
+    # Currently, we return only one single dataset.
+    # TODO: add separate Datasets for each return variable
     output_ds = _prepare_output_dataset(
         input_ds.lat, input_ds.lon, depth_output, output_format=output_format
     )
-    # If not, prepare one dataset for each variable?
+
     with concurrent.futures.ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
             executor.submit(
@@ -109,15 +110,15 @@ def compute_on_latlon_domain(
                     rho,
                     sigma18,
                     sigmaD,
-                    # Depth firn shape
                     sigma18_firn,
                     sigmaD_firn,
                     sigma_ice,
-                    # Input shape
+                    # These 3 variables have the same shape as the input data
+                    # They are actually slightly modified input data!
                     precip_amount,
                     precipd18O,
                     precipdD,
-                    # Surface data is not returned for the moment
+                    # TODO: Surface data is not returned for the moment
                     surf_depth,
                     d18O_array,
                     dD_array,
