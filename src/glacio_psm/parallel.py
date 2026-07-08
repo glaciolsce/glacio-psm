@@ -1,3 +1,24 @@
+"""Parallel execution of the glacio_psm_1D() method.
+
+This module allows to compute the 1D virtual firn cores over a 2D lat-lon domain.
+Each point computation is performed in a single column, so there is no communication
+necessary between the points. Because of this, the parallelism is simple.
+
+For the parallel execution, we use the process-based futures.
+
+Typical usage:
+
+    from glacio_psm.parallel import compute_on_latlon_domain
+    import xarray as xr
+    import numpy as np
+
+    input = xr.open_dataset("./data.nc")
+    output = compute_on_latlon_domain(input,
+                                      depth_output=np.arange(0, 20, 0.05),
+                                      output_format="vfc",
+                                      num_processes=4)
+"""
+
 import concurrent.futures
 import time as tm
 import traceback
@@ -8,105 +29,65 @@ import xarray as xr
 from glacio_psm.glacio_psm import glacio_psm_1D
 
 
-def compute_over_latlon(
-    lat: float, lon: float, time: np.ndarray, *args, output_format: str, **kwargs
-):
-    """Compute glacio_psm_1D over a single lat-lon point.
-
-    This function accepts either scalars or Numpy ndarrays, just as glacio_psm_1D would.
-
-    Args:
-        lat: latitude of the point
-        lon: longitude of the point
-        time: array of timestamps
-        *args, **kwargs: all arguments passed to glacio_psm_1D
-
-    Returns:
-        tuple: lat/lon of computed point, elapsed time in seconds, and
-               a short (vfc, 5 items) or long (full, 20 items) collection of
-               glacio_psm_1D result variables.
-    """
-    t0 = tm.time()
-    try:
-        output = glacio_psm_1D(
-            time,
-            *args,
-            **kwargs,
-        )
-        _validate_output(output, output_format)
-        elapsed_time = tm.time() - t0
-        return lat, lon, elapsed_time, *output
-    except Exception as e:
-        print(f"Failure while computing over point (idx_lat={lat}, idx_lon={lon}): {e}")
-        traceback.print_exc()
-
-
-def _validate_output(outputs: tuple, format: str) -> None:
-    """Validate output of the computation over lat-lon point.
-
-    Args:
-        outputs:
-        format: 
-    Raises:
-        RuntimeError: if the output data is invalid
-    """
-    if format == "vfc" and len(outputs) != 5:
-        raise RuntimeError(
-            f"Output format vfc should return tuple of size 5, instead of {len(outputs)}"
-        )
-    elif format == "full" and len(outputs) != 20:
-        raise RuntimeError(
-            f"Output format full should return tuple of size 20, instead of {len(outputs)}"
-        )
-
-
-def _validate_data_var(ds: xr.Dataset, var_name: str, description: str) -> None:
-    if var_name not in ds.data_vars:
-        raise ValueError(
-            f"Variable: {var_name} with {description} must be present in the xrrray.Dataset"
-        )
-
-
-def compute_over_dataset(
-    input_data: xr.Dataset,
-    *args,
+def compute_on_latlon_domain(
+    input_ds: xr.Dataset,
     depth_output: np.ndarray,
     output_format: str = "vfc",
     num_processes: int = 4,
     **kwargs,
 ) -> xr.Dataset:
-    # Make sure all variables are there
-    _validate_data_var(input_data, "precip", "total precipitation")
-    _validate_data_var(input_data, "psol", "surface pressure")
-    _validate_data_var(input_data, "tsol", "surface temperature")
+    """Compute virtual firn cores (VFC) over 2D lat-lon domain.
 
-    time = input_data.time.values.astype("int64") // 1_000_000_000
-    lats, lons = input_data.lat, input_data.lon
+    The size of the domain is the whole available lat-lon in the input dataset.
+    If you need a smaller domain, use xarray's sel()/isel() methods to create
+    a new dataset before.
+
+    Args:
+        input_ds: input dataset with required variables
+        depth_output: vertical dimension of the virtual firn cores
+        output_format: vfc or full, dictates the number and type of results variables
+        num_processes: number of parallel resources to us
+
+    Returns:
+        xarray.Dataset: output dataset with all result dimensions and variables
+    """
+    # Make sure that necessary variables are there
+    if "precip" not in input_ds.data_vars:
+        raise ValueError("Variable precip must be present in the input xarray.Dataset")
+    if "tsol" not in input_ds.data_vars:
+        raise ValueError("Variable tsol must be present in the input xarray.Dataset")
+
+    # Convert time
+    time = input_ds.time.values.astype("int64") // 1_000_000_000
 
     # If we use a single dataset
     output_ds = _prepare_output_dataset(
-        time, lats, lons, depth_output, output_format=output_format
+        input_ds.lat, input_ds.lon, depth_output, output_format=output_format
     )
     # If not, prepare one dataset for each variable?
     with concurrent.futures.ProcessPoolExecutor(max_workers=num_processes) as executor:
         futures = [
             executor.submit(
-                compute_over_latlon,
+                compute_over_latlon_point,
                 lat,
                 lon,
                 time,
-                input_data.tsol[:, lat, lon],
-                input_data.precip[:, lat, lon],
-                # TODO:adding precipd18O and/or percipD results in an error
-                # Error: cannot reindex or align along dimension 'time' because the (pandas) index has duplicate values
-                # precipd18O=input_data.precipd18[:, lat, lon],
-                # precipdD=input_data.precipdD[:, lat, lon],
+                # Required variables
+                input_ds.tsol[:, lat, lon],
+                input_ds.precip[:, lat, lon],
+                # Optional variables
+                precipd18O=input_ds.precipd18[:, lat, lon]
+                if "precipd18" in input_ds
+                else None,
+                precipdD=input_ds.precipdD[:, lat, lon]
+                if "precipdD" in input_ds
+                else None,
                 depth_output=depth_output,
                 output_format=output_format,
                 **kwargs,
             )
-            for lat in range(len(lats))
-            for lon in range(len(lons))
+            for lat in range(len(input_ds.lat))
+            for lon in range(len(input_ds.lon))
         ]
 
         num_completed = 0
@@ -169,14 +150,82 @@ def compute_over_dataset(
     return output_ds
 
 
+def compute_over_latlon_point(
+    lat: float, lon: float, time: np.ndarray, *args, output_format: str, **kwargs
+):
+    """Compute glacio_psm_1D() over a single lat-lon point.
+
+    This function accepts either scalars or Numpy ndarrays, just as
+    glacio_psm_1D() would. It is mostly use in the parallel execution,
+    however, it can be used standalone as well.
+
+    Args:
+        lat: latitude of the point
+        lon: longitude of the point
+        time: array of timestamps
+        *args, **kwargs: all arguments passed to glacio_psm_1D
+
+    Returns:
+        tuple: lat/lon of computed point, elapsed time in seconds, and
+               a short (vfc, 5 items) or long (full, 20 items) collection of
+               glacio_psm_1D result variables.
+    """
+    t0 = tm.time()
+    try:
+        output = glacio_psm_1D(
+            time,
+            *args,
+            **kwargs,
+        )
+        _check_num_output_vars(output, output_format)
+        elapsed_time = tm.time() - t0
+        return lat, lon, elapsed_time, *output
+    except Exception as e:
+        print(f"Failure while computing over point (idx_lat={lat}, idx_lon={lon}): {e}")
+        traceback.print_exc()
+
+
+def _check_num_output_vars(outputs: tuple, format: str) -> None:
+    """Check number of output variables after a computation over lat-lon point.
+
+    Check if, given a requested output format, the number of return variables is correct.
+
+    Args:
+        outputs: collection of result variables
+        format: output format used (vfc or full)
+    Raises:
+        RuntimeError: if the output data is invalid
+    """
+    if format == "vfc" and len(outputs) != 5:
+        raise RuntimeError(
+            f"Output format vfc should return tuple of size 5, instead of {len(outputs)}"
+        )
+    elif format == "full" and len(outputs) != 20:
+        raise RuntimeError(
+            f"Output format full should return tuple of size 20, instead of {len(outputs)}"
+        )
+
+
 def _prepare_output_dataset(
-    time, latitudes, lontitudes, depth, output_format: str = "vfc"
+    latitudes: np.ndarray,
+    longitudes: np.ndarray,
+    depth: np.ndarray,
+    output_format: str = "vfc",
 ) -> xr.Dataset:
     """
-    Prepare the 'empty' output dataset with all variables and dimensions.
+    Prepare the 'empty' output dataset with correct dimensions, variables, and shapes.
+
+    Args:
+        latitudes: latitudes coords
+        longitude: longitude coords
+        depth: vertical dimension of virtual firn cores
+        output_format: vfc or full, differs in the number of output variables
+
+    Returns:
+        xarray.Dataset: empty output dataset with correct dimensions and variables
     """
-    coords = {"lat": latitudes, "lon": lontitudes, "depth": depth}
-    shape_depth = (len(latitudes), len(lontitudes), len(depth))
+    coords = {"lat": latitudes, "lon": longitudes, "depth": depth}
+    shape_depth = (len(latitudes), len(longitudes), len(depth))
     data_vars = {
         "depositiontime": (
             ["lat", "lon", "depth"],
@@ -187,7 +236,7 @@ def _prepare_output_dataset(
         "rho": (["lat", "lon", "depth"], np.full(shape_depth, np.nan)),
     }
 
-    # Properties specific to full output
+    # Variables specific to full output
     if output_format == "full":
         data_vars.update(
             {
