@@ -24,6 +24,7 @@ import time as tm
 import traceback
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 from glacio_psm.glacio_psm import glacio_psm_1D
@@ -57,8 +58,14 @@ def compute_on_latlon_domain(
     if "tsol" not in input_ds.data_vars:
         raise ValueError("Variable tsol must be present in the input xarray.Dataset")
 
-    # Convert time
-    time = input_ds.time.values.astype("int64") // 1_000_000_000
+    # Assume, time is already in seconds
+    time = input_ds.time.values
+    # Convert time: if not in seconds, make the conversion from nanoseconds!
+    if (
+        type(time[0]) is np.datetime64
+        or type(time[0]) is pd.Timestamp
+    ):
+        time = time.astype("int64") // 1e9  # datetime => timestamps in sec.
 
     # Currently, we return only one single dataset.
     # TODO: add separate Datasets for each return variable
