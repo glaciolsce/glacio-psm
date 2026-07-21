@@ -31,7 +31,7 @@ from glacio_psm.glacio_psm import glacio_psm_1D
 
 def compute_on_latlon_domain(
     input_ds: xr.Dataset,
-    depth_output: np.ndarray,
+    depth_output: np.ndarray = np.arange(0, 20, 0.01),
     output_format: str = "vfc",
     num_processes: int = 4,
     **kwargs,
