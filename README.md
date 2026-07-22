@@ -14,7 +14,7 @@ SNOWPACK package:
 - Conesa et al., preprint (https://egusphere.copernicus.org/preprints/2025/egusphere-2025-5504/)  
 Case study using isotopes composition outputs of isotopic-enabled GCM (Global Climate Model):  
 - Leroy-Dos Santos et al., 2023 (https://doi.org/10.5194/tc-17-5241-2023)  
-- Tcheng et al., preprint (https://doi.org/10.5194/egusphere-2025-2863)  
+- Tcheng et al., 2026 (https://doi.org/10.5194/tc-20-1599-2026)  
 
 # Installation
 
