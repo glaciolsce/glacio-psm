@@ -40,6 +40,9 @@ convert_to_decimalyear_vectorize = np.vectorize(datetime_to_decimal_year)
 def convert_to_decimalyear_vect(vector):
     return convert_to_decimalyear_vectorize(vector)
 
+def seconds_to_date(array):
+    return np.datetime64('1970-01-01')+np.int64(array*1e9).astype('timedelta64[ns]')
+
 def moving_average_nan(x, window):
     kernel = np.ones(window)
 

@@ -34,7 +34,7 @@ def extract_and_save(model_path, path_outputs):
     sp_LMDZ = sp_LMDZ.rename({'time_counter': 'time'})
     sp_LMDZ = sp_LMDZ.drop_vars('time_centered')
     sp_LMDZ = sp_LMDZ / 100
-    sp_LMDZ = sp_LMDZ.mean(dim='time')
+    # sp_LMDZ = sp_LMDZ.mean(dim='time')
 
     sp_LMDZ.to_netcdf(path_outputs + "sp_LMDZ.nc", engine="netcdf4")
 

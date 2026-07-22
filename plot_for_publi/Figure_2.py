@@ -6,23 +6,8 @@ import nitime
 import matplotlib.pyplot as plt
 import pandas as pd
 
-def logsmooth_python(psd, f, dflog=0.005):
-    psd_smooth = np.zeros_like(psd)
+#===================================================================
 
-    for i in range(len(f)):
-        sigma = f[i] * (np.exp(dflog) - np.exp(-dflog))
-
-        # éviter division par zéro
-        if sigma == 0:
-            psd_smooth[i] = psd[i]
-            continue
-
-        w = np.exp(-(f - f[i])**2 / (2 * sigma**2))
-
-        w /= np.sum(w)
-        psd_smooth[i] = np.sum(psd * w)
-
-    return psd_smooth
 def resample(parameter, axis, weight, newaxis):
 
     if newaxis[0] > newaxis[-1]:
@@ -64,15 +49,16 @@ def resample(parameter, axis, weight, newaxis):
         parameter_res = sum_yz / sum_z
 
     return parameter_res[:]
+
 def mtm_psd(signal, fs=1., detrend=True, NW=2.5):
-    signal = np.array(signal, copy=True)
+    # a simple wrapper for nitime multi-taper-method-psd
 
     # linear detrending
     if detrend:
         xs = np.array(range(len(signal)))
         a, b = scipy.stats.linregress(xs, signal, alternative='two-sided')[:2]
         trend = a * xs + b
-        signal -= trend
+        signal = signal - trend
 
     ff, psd = nitime.algorithms.multi_taper_psd(
         signal, NW=NW, adaptive=False, jackknife=False, Fs=fs, sides='onesided'
@@ -80,8 +66,26 @@ def mtm_psd(signal, fs=1., detrend=True, NW=2.5):
 
     return ff, psd
 
-#path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
-path = '/home/aooms/THESE/data/glacio-psm-dataclds/'
+def logsmooth_python(psd, f, dflog=0.005):
+    psd_smooth = np.zeros_like(psd)
+
+    for i in range(len(f)):
+        sigma = f[i] * (np.exp(dflog) - np.exp(-dflog))
+
+        # éviter division par zéro
+        if sigma == 0:
+            psd_smooth[i] = psd[i]
+            continue
+
+        w = np.exp(-(f - f[i])**2 / (2 * sigma**2))
+
+        w /= np.sum(w)
+        psd_smooth[i] = np.sum(psd * w)
+
+    return psd_smooth
+
+#===================================================================
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -89,21 +93,22 @@ sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
 prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
 temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
 
-LON = [137.4]
-LAT = [-68.7 ]
-NAME = 'ASUMA'
-last_snow_flake = np.datetime64('2017-01','D')
+evap_DC = pd.read_csv(path +'lmdz_DC2.csv')
+evap_DC["time_counter"] = pd.to_datetime(evap_DC["time_counter"])
+evap_DC = evap_DC.set_index("time_counter")
+evap_DC = evap_DC['evap']
+
+#===========================================
+# selecting grid point:
+LON = [123.3 ]
+LAT = [-75.1 ]
+NAME = ['DC']
 
 prec_LMDZ = prec_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
-prec_LMDZ = prec_LMDZ.sel(time=slice(None, last_snow_flake))
 sp_LMDZ = sp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
-# sp_LMDZ = sp_LMDZ.sel(time=slice(None, last_snow_flake))
 temp_LMDZ = temp_LMDZ.sel(lon = LON, lat = LAT, method="nearest")
-temp_LMDZ = temp_LMDZ.sel(time=slice(None, last_snow_flake))
 precipd18_LMDZ = prec_d18.sel(lon = LON, lat = LAT, method="nearest")
-precipd18_LMDZ = precipd18_LMDZ.sel(time=slice(None, last_snow_flake))
 precipdD_LMDZ = prec_dD.sel(lon = LON, lat = LAT, method="nearest")
-precipdD_LMDZ = precipdD_LMDZ.sel(time=slice(None, last_snow_flake))
 #========================================================================================================================
 
 time_LMDZ = prec_LMDZ.time.values
@@ -118,54 +123,394 @@ precipdD = precipdD_LMDZ.squeeze()
 sp = sp_LMDZ.squeeze()
 
 #convert into ndarray
-temp = temp.values
-prec = prec.values
-precipd18O = precipd18O.values
-precipdD = precipdD.values
-sp = sp.values
+temp = temp.values.astype('float64')
+prec = prec.values.astype('float64')
+precipd18O = precipd18O.values.astype('float64')
+precipdD = precipdD.values.astype('float64')
+sp = sp.values.astype('float64')
 
-accu_LMDZ = np.sum(prec_LMDZ) / ((time_in[-1] - time_in[0]) / (365.25 * 24 * 3600))
-accu_LMDZ = accu_LMDZ.values/1000 #=> m of we / year
-
-rho = [300]
-depth_max = (np.sum(prec) / np.mean(rho) * 997) /1000 #total amount of snow in m
-res = 1e-2 #snow resolution for calculation of the VFC (m)
-depth_comput = np.arange(0, 50, res) #computation grid for VFC (mètre)
-
-#define stratigraphic noise:
-noise_level = 0
-noise_scale = 0
-#========================================================================================================================
-
-path = '/Volumes/LSCE/Data/ASUMA/stack_Stop0.xlsx'
-Stop_0 = pd.read_excel(path)
-# path = '/Volumes/LSCE/Data/ASUMA/stack_Stop5.xlsx'
-# Stop_5 = pd.read_excel("D:/Data/ASUMA/stack_Stop5.xlsx")
-
-# time_month = pd.date_range(start="1979-01-31", end="2024-12-31", freq="M")
-# time_month = np.flip(time_month.astype('int64') // 1_000_000_000)
-
-rho_profil = np.array([6e-12, -5e-08, 0.0002, 0.3624])*1000
-accu_stop0 = 0.22 #m of we / an
-
-precip_factor = accu_LMDZ / accu_stop0
+evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 #===================================================================
 
-depth, time, d18O_from_temp, d18O_from_temp_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD,  noise_level, noise_scale, depth_comput, sp, d18_from_temp=True,
-    rho_profil=rho_profil)
+res = 1e-2 # centimeter
 
-time = time/(365.5*24*3600) + 1970
+#============================================================================
+#Temperature at cte precip rate
+#============================================================================
+print("TEMPERATURE AT CONSTANT PRECIP")
 
-ind_nan = ~np.isnan(d18O_from_temp)
+prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
-x = time[ind_nan]
-y = d18O_from_temp[ind_nan]
-rho = rho[ind_nan]
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec_cte,
+    res = res,
+    sp = np.mean(sp)
+    ))
 
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
+
+x = depth
+y = d18O
+
+RGB = (217, 22, 41)
+color = tuple(x / 255 for x in RGB)
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-70, -42])
+ax.set_xlim([0, 3])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="Climatic signal", color=color)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 11])
+ax.set_ylim([0.001, 40])
+
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_1_a.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+# # # #============================================================================
+# # # #precip interm.
+# # # #============================================================================
+print("PRECIP INTERMITENCY")
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    sp=sp
+    ))
+
+x = depth
+y = d18O
+
+RGB = (0, 181, 72)
+color = tuple(x / 255 for x in RGB)
+
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-70, -42])
+ax.set_xlim([0, 3])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="Precipitation intermittency", color=color)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_1_b.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+# # #============================================================================
+# # # stratigraphic noise + sublimation + metamorphism
+# # #============================================================================
+print("STRAT. NOISE + SUBL. + META")
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    sp=sp,
+    # noise_level=0.5,
+    # noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    sublimation = 'timeloop',
+    metamorphism = 'timeloop',
+    firn_temperature_profile = 'analytic'))
+
+x = depth
+y = d18O
+
+RGB = (255, 165, 0)
+color = tuple(x / 255 for x in RGB)
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-70, -42])
+ax.set_xlim([0, 3])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="Surface module", color=color)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_1_c.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+# # #============================================================================
+# # #densification:
+# # #============================================================================
+print("DENSIFICATION + Mixing")
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    sp=sp,
+    noise_level=0.5,
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    # mixing_scale_m=2e-2,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    rho_profil='HL')) # Herron-Langway densification
+
+x = depth
+y = d18O
+
+#pd.DataFrame(y,index=x).to_csv('1d.csv')
+
+RGB = (5, 160, 160)
+color = tuple(x / 255 for x in RGB)
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-70, -42])
+ax.set_xlim([0, 3])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="firn densification + mixing", color=color)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_1_d.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+# # #============================================================================
+# # #firn diffusion:
+# # #============================================================================
+print("FIRN DIFFUSION")
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    rho_profil='HL',
+    #diffusion = 'mean',
+    diffusion = 'seasonal',
+    sp=sp,
+    noise_level=0.5,
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    measurement_noise = [0.5, 0.7]))
+
+
+x = depth
+y = d18O
+
+RGB = (21, 88, 153)
+color = tuple(x / 255 for x in RGB)
+
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color, rasterized=False)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-70, -42])
+ax.set_xlim([0, 3])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="firn diffusion", color=color, rasterized=False)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_1_e.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+#============================================================================
+# ice thinning and diffusion:
+#============================================================================
+print('thinning')
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/Documents/Thinning_temp_EDC.xlsx'
+
+thinning_file = pd.read_excel(path)
+# thinning_file = thinning_file[['depth', 'thinning']]
+
+start = pd.to_datetime(time_LMDZ[0]).year
+end = pd.to_datetime(time_LMDZ[-1]).year
+
+n_years = end - start + 1  # = 46
+factor = int(100 / n_years)
+
+prec = np.tile(prec, factor)
+temp = np.tile(temp, factor)
+precipd18O = np.tile(precipd18O, factor)
+precipdD = np.tile(precipdD, factor)
+evap_DC = np.tile(evap_DC, factor)
+
+time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    diffusion = 'seasonal',
+    sp = np.mean(sp),
+    noise_level = 0.5,
+    noise_scale_m = 2e-2,
+    evap_flux = evap_DC,
+    metamorphism = 'timeloop',
+    sublimation = 'timeloop',
+    firn_temperature_profile = 'analytic',
+    thinning_profil = thinning_file,
+    output_format = 'vfc'))
+
+x = depth
+y = d18O
+
+RGB = (187, 62, 143)
+color = tuple(x / 255 for x in RGB)
 
 fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
 
@@ -174,142 +519,30 @@ for ax in ax_fig:
 
 ax = ax_fig[0]
 
-# nan_mask = ~np.isnan(y)
+nan_mask = ~np.isnan(y)
 
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'], color='orange', linewidth=1, label="Stop0 #7")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'], color='palegreen', linewidth=1, label="Stop0 #8")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'], color='cornflowerblue', linewidth=1, label="Stop0 #9")
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
 
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['ASUMA2016_6_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-frequencies_6, psd_6 = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_7_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_7, psd_7  = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
-
-psd = np.mean(np.column_stack([psd_6, psd_7, psd_8]),1)
-frequencies = np.mean(np.column_stack([frequencies_6, frequencies_7, frequencies_8]),1)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from temp")
-
-ax.set_xlabel('Age (years)')
+ax.set_xlabel('Depth (m s.e.)')
 ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
+ax.set_xlim([300, 303])
+ax.set_ylim([-70, -42])
 ax.legend()
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=2, label="Mean of individual spectrums", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from temp", color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_a.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-#===================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD,  noise_level, noise_scale, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'], color='orange', linewidth=1, label="Stop0 #7")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'], color='palegreen', linewidth=1, label="Stop0 #8")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'], color='cornflowerblue', linewidth=1, label="Stop0 #9")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['ASUMA2016_6_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-frequencies_6, psd_6 = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_7_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_7, psd_7  = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
-
-psd = np.mean(np.column_stack([psd_6, psd_7, psd_8]),1)
-frequencies = np.mean(np.column_stack([frequencies_6, frequencies_7, frequencies_8]),1)
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
 
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
 
 ax = ax_fig[1]
 
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Mean of individual spectrums", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="ice thinning and diffusion", color=color)
+ax.set_xlabel('Frequency (1/m)')
 ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 plt.tight_layout()
@@ -317,545 +550,13 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_b.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-#========================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD,0.5, 2, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'], color='orange', linewidth=1, label="Stop0 #7")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'], color='palegreen', linewidth=1, label="Stop0 #8")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'], color='cornflowerblue', linewidth=1, label="Stop0 #9")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['ASUMA2016_6_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-frequencies_6, psd_6 = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_7_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_7, psd_7  = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
-
-psd = np.mean(np.column_stack([psd_6, psd_7, psd_8]),1)
-frequencies = np.mean(np.column_stack([frequencies_6, frequencies_7, frequencies_8]),1)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Mean of individual spectrums", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_c.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-#===================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD,  0.5, 2, depth_comput, sp,
-    rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O_diff)
-
-x = time[ind_nan]
-y = d18O_diff[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_6_O18_permil'], color='orange', linewidth=1, label="Stop0 #7")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_7_O18_permil'], color='palegreen', linewidth=1, label="Stop0 #8")
-ax.plot(Stop_0['date_year'], Stop_0['ASUMA2016_8_O18_permil'], color='cornflowerblue', linewidth=1, label="Stop0 #9")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['ASUMA2016_6_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-frequencies_6, psd_6 = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_7_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_7, psd_7  = mtm_psd(signal, fs=fs, detrend=True)
-
-signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
-fs = 1.0 / period
-frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
-
-psd = np.mean(np.column_stack([psd_6, psd_7, psd_8]),1)
-frequencies = np.mean(np.column_stack([frequencies_6, frequencies_7, frequencies_8]),1)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from temp")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="aMean of individual spectrums", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from LMDZ + strat. noise + diff.", color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_d.pdf",
+plt.savefig("figure_1_f.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
 
-#===================================================================
-# VERSION WITH STACK
-#===================================================================
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD, noise_level, noise_scale, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_d.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
-#===================================================================
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD, 0.5, 2, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_e.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
-#===================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD, noise_level, noise_scale, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O_diff)
-
-x = time[ind_nan]
-y = d18O_diff[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_f.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
-#===================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD, 0.5, 2, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O_diff)
-
-x = time[ind_nan]
-y = d18O_diff[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise +  diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_g.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-#===================================================================
-
-depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = VFC_generator.Virtual_Firn_Core_generator_1D(
-    time_in, temp, prec/precip_factor, precipd18O, precipdD, 0, 0, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O_diff)
-
-x = time[ind_nan]
-y = d18O_diff[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise +  diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_h.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
+#============================================================================
 
 plt.show()
+
+

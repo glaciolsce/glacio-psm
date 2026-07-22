@@ -1,44 +1,5 @@
 import numpy as np
 
-# the sole point of diffuse_record is to apply a moving average
-# with gaussian windows of varying sizes
-# nothing magic happening here -> out of "snow physics"
-# in the future, this function should be renamed something like "gaussian_running_average"
-
-
-    
-def Diffuse_record_OLD(dX, sigma):
-    # historic version implemented by MC
-    #sigma = sigma/reso
-    #sigma is given in units of the grid (1cm sigma on 1mm grid => sigma = 10)
-    
-    # a gaussian running window that works with variable lengths :-)
-
-    # sigma should be given in index size
-
-    n = len(dX);
-
-    #Scale the diffusion length according to the resolution of the record. 
-    #sigma = sigma/res;
-    #sigma = sigma_e
-    
-    dX_diff = np.full(n,np.nan);
-
-    # this is just a running window with varying kernel size
-    # -> could be reimplemented with matrix operations
-    for i in range(n):
-        imax = np.ceil(5 * sigma[i]);
-        ran = np.array(np.arange((i-imax),(i+imax+1),1),dtype=int);
-        ran = ran[np.argwhere(np.logical_and(ran>=0,ran<n))];
-        relran = i-ran;
-        kernel = np.exp(-(relran)**2./(2.*sigma[i]**2));
-        kernel = kernel/np.sum(kernel);
-        rec = dX[ran];
-        dX_diff[i] = np.nansum(rec*kernel); #<--- j'ai changé np.sum en np.nansum ici
-
-    dX_diff = np.where(sigma == 0, dX, dX_diff)  # where sigma is zero, just restore the initial value
-
-    return dX_diff
 
 def Diffuse_record_1D(dX, sigma):
     #Diffuse_record_1D(dX,sigma,reso)
@@ -92,7 +53,6 @@ def Diffuse_record_1D(dX, sigma):
     return dX_diff
 
 
-
 def Diffuse_record_1D_noloop(dX, sigma, N=5):
     # this version creates a table instantaneously and carries the sum in one step
     # however the creation of the table can be costly depending on the length of sigma
@@ -102,10 +62,10 @@ def Diffuse_record_1D_noloop(dX, sigma, N=5):
     # it might be worth combining diffuse_record with a cm scale block average first
     # (or simply fallback to the for loop version)
 
-    if dX.dtype != sigma.dtype:
-        print('type dX = {0}, type sigma = {1}'.format(dX.dtype,sigma.dtype))
-        
-    assert dX.dtype == sigma.dtype
+    # if dX.dtype != sigma.dtype:
+    #     print('type dX = {0}, type sigma = {1}'.format(dX.dtype,sigma.dtype))
+    #
+    # assert dX.dtype == sigma.dtype
 
     #sigma = sigma/reso # meter to unitless
     

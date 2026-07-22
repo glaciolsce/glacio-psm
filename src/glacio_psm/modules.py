@@ -35,11 +35,11 @@ def interpolation(depth_raw_uncompacted,
 
             depthhires = np.arange(0, np.nanmax(depth_raw_uncompacted), osp)
             
-            ind = np.digitize(depthhires,depth_raw_uncompacted)
+            ind = np.digitize(depthhires, depth_raw_uncompacted)
 
             bs = int(res/osp) # number of blocks to average in the oversampling
             
-            d18O = np_block_average(d18O_raw[ind],bs)
+            d18O = np_block_average(d18O_raw[ind], bs)
 
             dD = np_block_average(dD_raw[ind],bs)
 
@@ -161,8 +161,6 @@ def densification(depositiontime,
                   mean_accu,
                   param_logaccu,
                   res):
-    
-    time0 = get_time()
 
     #mean rho surface possibly updated by surface processes
     #here our hypothesis is that snow falls with a fixed density
@@ -187,13 +185,16 @@ def densification(depositiontime,
     #fall in each snow bin and with which (isotopic) weight.
     #and therefore we should bin depthsnow[ind] and d18O[ind] in regular snow bins
     #depthwe = np.array(depthwehires)
-    if False: #subsample
+    if True: #subsample
         depthwehires = np.arange(0,max(depthwe),osp)
         ind = np.digitize(depthwehires,depthwe)
         depthwe = depthwehires
     else: # no subsample
         ind = np.arange(len(d18O))
-    #print(ind[-100:])
+
+    # In case module surface modified density profil (non-constant) NaN values can appears in the timeserie after densification
+    # One solution is to apply the "oversampling method" False => True
+    # But numerical "errors" are negligeable.
         
     if type(rho_profil) == str and rho_profil == 'HL':
         # RHO modélisé => ajouter modification dûes au metamorphism
@@ -205,7 +206,7 @@ def densification(depositiontime,
         depth_snow, rho = Density_from_Snowpack(depthwe, surf_temp_mean - 273.15,
                                                             rho_surf_mean,param_logaccu)
 
-    elif type(rho_profil) == list:  # we apply a polynomial model of densification
+    elif type(rho_profil) == np.ndarray:  # we apply a polynomial model of densification
         rho_profil[-1] = rho_surf_mean
         depth_snow, rhod = Density_from_rho_poly(depthwe, rho_profil)
 
@@ -230,7 +231,6 @@ def densification(depositiontime,
         rho = rho[mask_nan]
         depth = depth[mask_nan]
 
-    #print('Densification took {:.2E} s'.format(get_time()-time0))
     return  depositiontime,depth, d18O, dD, rho
 
 def thinning_basic(depth_even):
@@ -374,42 +374,6 @@ def thinning(depositiontime,
 
     return depositiontime, depth, d18O, dD, rho, thinning, borehole_temperature
 
-def diffusion_length_OLD(depth,
-                     time,
-                     rho,
-                     surf_temp_mean,
-                     mean_accu,
-                     sp,
-                     thinning,
-                     borehole_temperature,
-                     ):
-
-    sp = np.mean(sp)
-    sigma18_firn, sigmaD_firn = Diffusionlength_OLD(depth, rho, surf_temp_mean, sp, mean_accu)
-    #sigma18_firn,sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
-    
-    
-    #ind_firn = ~np.isnan(sigma18_firn)
-    #sigma18_firn_bottom = sigma18_firn[ind_firn][-1]
-    #sigma18_firn[~ind_firn] = sigma18_firn_bottom  # sigma_firn will then decrease because of the thinning
-
-    #sigmaD_firn_bottom = sigmaD_firn[ind_firn][-1]
-    #sigmaD_firn[~ind_firn] = sigmaD_firn_bottom  # sigma_firn will then decrease because of the thinning
-
-    # icediffusion
-    dt = np.abs(np.diff(time))
-    dt = np.concatenate([[dt[0]], dt])
-
-    # sigma_ice is the same for all isotopes
-    sigma_ice,sigma_ice = Diffusionlength_ice_OLD(depth, thinning, borehole_temperature, dt)
-    sigma_ice = Diffusionlength_ice_OLD(rho, thinning, borehole_temperature, dt)
-    
-    # total diffusion
-    sigma18 = np.sqrt((sigma18_firn * thinning) ** 2 + (sigma_ice) ** 2)
-    sigmaD = np.sqrt((sigmaD_firn * thinning) ** 2 + (sigma_ice) ** 2)
-
-    return sigma18, sigmaD
-    
 def diffusion_length(depth,
                      depositiontime,
                      rho,
@@ -422,8 +386,7 @@ def diffusion_length(depth,
                      Tanalytic,
                      diffusion):
 
-    time0 = get_time()
-    
+
     # je propose de retirer le ind firn et plutôt donner un critère en terme de densité
     # -
     # At the close–off depth, the process of diffusion in the vapor phase ceases. After ρ ≥ ρice, self diffusion takes place in the solid phase.etc.. (Gkinis 2017)
@@ -436,6 +399,7 @@ def diffusion_length(depth,
     surf_temp_mean = np.nanmean(surf_temp)
     
     sp = np.mean(sp)
+
     if diffusion == 'mean':
         
         sigma18_firn, sigmaD_firn = Diffusionlength_1D(depth, rho, surf_temp_mean, sp, mean_accu)
@@ -443,16 +407,15 @@ def diffusion_length(depth,
     elif diffusion == 'seasonal':
         #dt = time[1]-time[0]
         #Tanalytic = get_tanalytic(surf_temp,dt,20/365.25/24/3600)
-        sigma18_firn,sigmaD_firn = Diffusionlength_1D_seasonal(depth, rho, Tanalytic , sp, mean_accu)
+        sigma18_firn, sigmaD_firn = Diffusionlength_1D_seasonal(depth, rho, Tanalytic , sp, mean_accu)
     
     # icediffusion
-    
     dt = np.abs(np.diff(depositiontime))
     dt = np.concatenate([[dt[0]], dt])
     
     # sigma_ice is the same for all isotopes
     #print(thinning)
-    sigma_ice = Diffusionlength_ice(rho,thinning, borehole_temperature, dt)
+    sigma_ice = Diffusionlength_ice(rho, thinning, borehole_temperature, dt)
 
     
     # total diffusion
@@ -461,4 +424,4 @@ def diffusion_length(depth,
     
     #print('Diffusion length took {:.2E} s'.format(get_time()-time0))
 
-    return sigma18, sigmaD, sigma18_firn,sigmaD_firn,sigma_ice
+    return sigma18, sigmaD, sigma18_firn, sigmaD_firn, sigma_ice

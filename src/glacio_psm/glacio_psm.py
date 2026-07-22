@@ -1,14 +1,11 @@
 import numpy as np
-import scipy.interpolate
-import scipy.stats
 import pandas as pd
-from time import time as get_time
 import glacio_psm.utils.utils as utils
 import glacio_psm.init_snowpack as snow_pack
-import glacio_psm.diffusion_lengths as dl
 import glacio_psm.modules as mod
 import glacio_psm.surface_module as surfmod
-from glacio_psm.surface_module import np_block_average #-> move to utils
+# from glacio_psm.surface_module import np_block_average #-> move to utils
+from glacio_psm.utils.utils import seconds_to_date
 from glacio_psm.temperature import get_tanalytic,make_tanalytic_fast
 
 from glacio_psm.diffuse_record import Diffuse_record_1D_noloop as Diffuse_record_1D
@@ -36,7 +33,7 @@ def glacio_psm_1D(time,
                                    sublimation = None,
                                    save_surface = False,
                                    firn_temperature_profile = 'analytic',
-                                   Tamplitude_daily = 7.5, #à tester avec 0 pour eteindre le cycle saisonnier
+                                   Tamplitude_daily = 'DC',
                                    measurement_noise = None,
                                    res = None,
                                    depth_output = None,
@@ -61,7 +58,7 @@ def glacio_psm_1D(time,
     :param noise_level: scalar float: the relative amount of noise compared to the input signal (0 % to 100 % here [0,1])
     :param noise_scale_m: scalar float: the length at which the noise impacts the signal (in m, from 1e-2 to 1e-1 m of snow)
     :param mixing_scale_m: scalar: width of the mixing surface layer (in m)
-    :param rho_profil: None, 'HL' , 'snowpack', or polynomial (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
+    :param rho_profil: None, 'HL' , 'snowpack', or polynomial(np.ndarray) (None => no densification (raw snow density output from surface module if active) | str => densification from model ('HL' (Heron-Langway) or 'snowpack' (SNOWPACK)) | polynomilal (list) representation of density vs. depth [X^n , ..., X^0]
     :param domaine : string: 'Ant' or 'Green' : Antarctica or Greenland domaine used to compute surface density or/and density profil using SNOWPACK
     :param thinning_profil: [None, True, files] panda dataframe containing 3 columns: depth(m), thinning(1 - 0), temperature (°C)
     :param diffusion: False, 'mean' or 'seasonal'. Determines how to compute diffusivity from the Johnsen model: if false, diffusion is disabled, if 'mean' mean temperature is used, if 'seasonal' seasonal temperature cycle is used.
@@ -74,7 +71,7 @@ def glacio_psm_1D(time,
     Off by default since surface array (len(time) x 1m) can take a huge amount of space on longer runs.
     output_format should be set to 'full' and save_surface True to output the surface timeseries.
     :param firn_temperature_profile: string: 'analytic' or 'numeric' : which temperature profile to use for metamorphism. Default is "analytic". If "numeric", temperature profile updated at each time step with numerical scheme, approx. 3 times slower. Dont use numeric with hourly output, it will be too slow.
-    :param Tamplitude_daily: float. Amplitude of the daily cycle for the sublimation and metamorphism processes. Only used if dt = 24*3600 s (daily). 
+    :param Tamplitude_daily: string. Amplitude of the daily cycle for the sublimation and metamorphism processes. Only used if dt = 24*3600 s (daily).
     # computation grid parameters
     :param measurement_noise: None, [float, float]. std deviation associated to measurement of d18 or dD
     :param res: scalar: working resolution for ice core computations
@@ -85,10 +82,102 @@ def glacio_psm_1D(time,
     # =======================================================================================
     #STEP 0: preparation | initialisation
     # =======================================================================================
-    # just require all the inputs to be in meter -> less confusion
-    # Ajust unity: ALL is in meter
-    #noise_scale_m = noise_scale / 100 # passage en m
-    #mixing_scale_m = mixing_scale_m /100 # passage en m
+    # We could write a function to do so:
+    #Checking format of inputs:
+    if type(time) != np.ndarray:
+        raise TypeError("time invalid. valid inputs are numpy.ndarray format ")
+    if type(precip_amount) != np.ndarray:
+        raise TypeError("precip_amount. valid inputs are numpy.ndarray format ")
+    if type(surf_temp) != np.ndarray:
+        raise TypeError("surf_temp. valid inputs are numpy.ndarray format ")
+
+    if np.isscalar(sp) == False:
+        if (np.shape(time) == np.shape(sp)) != True:
+            raise TypeError("sp must be a scalar OR ndarray format with same length as time")
+
+    if (np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp)) == False :
+        raise ValueError("time, precip_amount and surf_temp must have same shape")
+
+    if precipd18O != None:
+        if type(precipd18O) != np.ndarray:
+            raise TypeError("precipd18O. valid inputs are numpy.ndarray format ")
+        if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipd18O):
+            raise ValueError("time, precip_amount and surf_temp and precipd18O must have same shape")
+
+    if precipdD != None:
+        if type(precipdD) != np.ndarray:
+            raise TypeError("precipdD. valid inputs are numpy.ndarray format ")
+        if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipdD):
+            raise ValueError("time, precip_amount and surf_temp and precipdD must have same shape")
+
+    if rho_surface != None:
+        if ~np.isscalar(rho_surface):
+            if type(rho_surface) != np.ndarray:
+                raise TypeError("rho_surface. valid inputs are numpy.ndarray format IF NOT scalar")
+            if np.shape(rho_surface) == np.shape(time):
+                raise ValueError("rho_surface must have same shape as time IF NOT scalar")
+
+    if np.isscalar(noise_level) != True:
+        raise TypeError("noise_level should be scalar [0 1]")
+    if np.isscalar(noise_scale_m) != True:
+        raise TypeError("noise_scale_m should be scalar")
+    if np.isscalar(mixing_scale_m) != True:
+        raise TypeError("mixing_scale_m should be scalar")
+
+    if rho_profil not in ['HL', 'snowpack']:
+        if rho_profil != np.ndarray:
+            raise TypeError("rho_profil should be either 'HL' or 'snowpack' or ndarray")
+
+    if domaine not in ['Ant', 'Green']:
+        raise TypeError("domaine should be either 'Ant' or 'Green' ")
+    try:
+        if thinning_profil not in [None, True]:
+          if thinning_profil != pd.DataFrame:
+            raise TypeError("thinning_profil should be either None or True or pd.DataFrame")
+    except :
+        if type(thinning_profil) != pd.DataFrame:
+            raise TypeError("thinning_profil should be either None or True or pd.DataFrame")
+        if type(thinning_profil) == pd.DataFrame:
+            if len(thinning_profil.columns) == 3:
+                if np.all(thinning_profil.columns == ['depth', 'thinning', 'temperature']) != True:
+                    raise TypeError("thinning_profil should be a pd.DataFrame with columns 'depth', 'thinning', 'temperature'")
+            else :
+                raise TypeError("thinning_profil should be a pd.DataFrame with 3 columns: 'depth', 'thinning', 'temperature'")
+
+    if diffusion not in [False, 'mean', 'seasonal']:
+        raise ValueError("diffusion invalid. valid inputs are False, 'mean' or 'seasonal' ")
+
+    if evap_flux is not None:
+        if type(evap_flux) != np.ndarray:
+            raise TypeError("evap_flux. valid inputs are np.ndarray format")
+
+    if metamorphism not in [None,'timeloop','mockup']:
+        raise ValueError("metamorphism invalid. valid inputs are None, 'timeloop','mockup'. ")
+    if sublimation not in [None,'timeloop','onestep']:
+        raise ValueError("Isotope invalid. valid inputs are None, 'timeloop','mockup'. ")
+
+    if save_surface not in [True, False]:
+        raise ValueError("save_surface invalid. valid inputs are True or False")
+
+    if firn_temperature_profile not in ['analytic', 'numeric']:
+        raise ValueError("firn_temperature_profile invalid. valid inputs are 'analytic' or 'numeric'")
+
+    if measurement_noise is not None:
+        if type(measurement_noise) != list :
+            raise TypeError("measurement_noise. valid inputs are list with a length of 2")
+
+    if res is not None:
+        if np.isscalar(res) != True:
+            raise TypeError("if 'res' is given, it should be scalar")
+
+    if depth_output is not None:
+        if type(depth_output) != np.ndarray:
+            raise TypeError("depth_output invalid. if depth_output given, valid inputs are numpy.ndarray format ")
+
+    if output_format not in ['vfc', 'full']:
+        raise ValueError("Isotope invalid. valid inputs are 'vfc','full' ")
+
+    # =======================================================================================
 
     #Parametrisation for surface snow density AND/OR density profil using SNOWPACK
     if domaine == 'Ant':
@@ -105,11 +194,7 @@ def glacio_psm_1D(time,
         rho_surface = [snow_pack.init_surfacedensity(np.nanmean(surf_temp)-273.15,
                                       param_surfacedensity)]
 
-    if metamorphism not in [None,'timeloop','mockup']:
-        raise ValueError("metamorphism invalid. valid inputs are None, 'timeloop','mockup'. ")
 
-    if sublimation not in [None,'timeloop','onestep']:
-        raise ValueError("Isotope invalid. valid inputs are None, 'timeloop','mockup'. ")
         
     # Threshold to prevent negative or too small precipitation
     precip_threshold = 1e-10
@@ -159,21 +244,18 @@ def glacio_psm_1D(time,
         # the VFC is computed at resolution of depth_output (assumed equidistant)
         pass
 
-    # ===========================
     # Analytic temperature profile
     # ===========================
     # to be used both in diffusion (seasonal temp profile) and metamorphism
     # -> calculated outside of the loop
-    
-    dt = np.diff(time)[0]
 
-    #TODO: Calonne et al., 2014 thermal diffusivity of snow
+    dt = np.diff(time)[0]
+    Dtherm = 15 / 3600 / 24 / 365.25  # 20m2/year thermal diffusivity of snow in seconds
+    # TODO: Calonne et al., 2014 thermal diffusivity of snow
     if diffusion == 'seasonal' or metamorphism == 'timeloop':
-        cap = int(40*365.25*3600*24/dt) # only compute Tanalytic on 40 years max
-        Dtherm = 20 / 3600 / 24 / 365.25  # 20m2/year thermal diffusivity of snow in seconds
-        Tanalytic = get_tanalytic(surf_temp[:cap], dt, Dtherm) #dt  en sec.
+        cap = int(40 * 365.25 * 3600 * 24 / dt)  # only compute Tanalytic on 40 years max
+        Tanalytic = get_tanalytic(surf_temp[:cap], dt, Dtherm)  # dt  en sec.
     else:
-        Dtherm = None
         Tanalytic = None
 
     # =======================================================================================
@@ -204,7 +286,6 @@ def glacio_psm_1D(time,
                                                      d18O_raw,
                                                      dD_raw,
                                                      res,
-                                                     osp = res/10, # oversampling
                                                      method = 'numpy')
     print('done STEP 2')
     # =======================================================================================
@@ -224,28 +305,29 @@ def glacio_psm_1D(time,
     
     if noise_level > 0:
         d18O = mod.stratigraphic_noise(d18O, noise_scale_m, noise_level, res)
+        dD = mod.stratigraphic_noise(dD, noise_scale_m, noise_level, res)
         #should also apply to dD?
         # -> shouldnt we also couple it (because we are mixing snow grains with d18O and dD moving together)
         # if we couple it-> no stratigraphic noise for d-excess (?)
-        dD = mod.stratigraphic_noise(dD, noise_scale_m, noise_level, res)
 
     # =======================================================================================
     # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
-    d18O, dD, rho,surf_depth,d18O_array,dD_array,rho_array,temp_array = surfmod.sublimation_metamorphism(d18O,
-                                                            dD, rho, depth,
-                                                            time, 
-                                                            surf_temp,
-                                                            depth_raw_uncompacted, 
-                                                            evap_flux, 
-                                                            metamorphism,
-                                                            sublimation,
-                                                            Tanalytic,
-                                                            Dtherm,
-                                                            firn_temperature_profile,
-                                                            Tamplitude_daily,
-                                                            save_surface = save_surface,
-                                                            output_format = output_format)
+    d18O, dD, rho, surf_depth, d18O_array, dD_array, rho_array, temp_array, masschange_array, flux_array = surfmod.sublimation_metamorphism(
+        d18O,
+        dD, rho, depth,
+        time,
+        surf_temp,
+        depth_raw_uncompacted,
+        evap_flux,
+        metamorphism,
+        sublimation,
+        Tanalytic,
+        Dtherm,
+        firn_temperature_profile= firn_temperature_profile,
+        Tamplitude_daily= Tamplitude_daily,
+        save_surface=save_surface,
+        output_format=output_format)
 
     print('done STEP 3')
     # =======================================================================================
@@ -257,19 +339,19 @@ def glacio_psm_1D(time,
     # AND TAKE INTO ACCOUNT THE VARIATIONS DUE TO SUBLIMATION AND METAMORPHISM
     # AND JUST COMPACT EVERYTHING ACCORDING TO A DENSIFICATION MODEL (Poly, HL,...)
     # in future work, a densification model with varying surface conditions could be implemented :+1:
+    #
+    # rho_surf_mean = np.nanmean(rho) # use updated density
+    # #rho_surf_mean = np.nanmean(rho_surface) # use original density
+    # # (one day we'll figure out a clean way to deal with depth[0] = 0)
+    # rho2 = (rho[1:]+rho[:-1])/2
+    # depthwe = np.concatenate([[0.],np.cumsum(np.full(len(rho2), res) * rho2)]) / 997.
 
-    rho_surf_mean = np.nanmean(rho) # use updated density
-    #rho_surf_mean = np.nanmean(rho_surface) # use original density
-    # (one day we'll figure out a clean way to deal with depth[0] = 0)
-    rho2 = (rho[1:]+rho[:-1])/2
-    depthwe = np.concatenate([[0.],np.cumsum(np.full(len(rho2), res) * rho2)]) / 997.
     if rho_profil is not None:
         depositiontime, depth, d18O, dD, rho = mod.densification(depositiontime,
                                                        d18O,
                                                        dD,
                                                        rho,
                                                        rho_profil,
-                                                       #rho_profil_model,
                                                        surf_temp_mean,
                                                        mean_accu,
                                                        param_logaccu,
@@ -403,109 +485,124 @@ def VFC_wrapper(time,surf_temp,
                    metamorphism=None,
                    surface = True,
                    sublimation = 'timeloop',
+                   kinemodel = 'Cappa',
+                   equilibmodel = 'Maj',
+                   metabs = 1,
+                   meta_flux_boost = 250.,
                    firn_temperature_profile = 'analytic',
                    Tamplitude_daily = 7.5,
                    res = None, # why call it "res_output" if its the working res?
                    depth_output = None,
                    ):
-
     # a wrapper function that takes Virtual_Firn_Core_generator_1D and packs the output and input inside a xarray
+    if type(time) == pd.DatetimeIndex:
+        time = time.values
 
     if type(time[0]) == np.datetime64:
-        time_in  = time.astype('int64') // 1e9 # datetime => timestamps in sec.
+        time_in = time.astype('int64') // 1e9  # datetime => timestamps in sec.
     elif type(time[0]) == np.int64:
-        time_in = time # and time is assumed to be given in seconds
+        time_in = time  # and time is assumed to be given in seconds
     elif type(time[0]) == pd.Timestamp:
         time_in = time.astype('int64') // 1e9
-        
+
     # run virtual firn core generator with full output
     output = glacio_psm_1D(time_in,
-                                   surf_temp,
-                                   precip_amount,
-                                   precipd18O = precipd18O,
-                                   precipdD = precipdD,
-                                   sp=650,
-                                   rho_surface = rho_surface,
-                                   noise_level= noise_level,
-                                   noise_scale_m = noise_scale_m,
-                                   mixing_scale_m = mixing_scale_m,
-                                   rho_profil = rho_profil,
-                                   #rho_profil_model = rho_profil_model,
-                                   thinning_profil = thinning_profil,
-                                   borehole_temperature = borehole_temperature,
-                                   domaine  = domaine,
-                                   diffusion = diffusion,
-                                   evap_flux = evap_flux,
-                                   metamorphism = metamorphism,
-                                   sublimation = sublimation,
-                                   save_surface = surface,
-                                   firn_temperature_profile = firn_temperature_profile,
-                                   Tamplitude_daily = Tamplitude_daily,
-                                   res = res, # why call it "res_output" if its the working res?
-                                   depth_output = depth_output,
-                                   output_format = 'full',
-                                   )
+                                            surf_temp,
+                                            precip_amount,
+                                            precipd18O=precipd18O,
+                                            precipdD=precipdD,
+                                            sp=650,
+                                            rho_surface=rho_surface,
+                                            noise_level=noise_level,
+                                            noise_scale_m=noise_scale_m,
+                                            mixing_scale_m=mixing_scale_m,
+                                            rho_profil=rho_profil,
+                                            # rho_profil_model = rho_profil_model,
+                                            thinning_profil=thinning_profil,
+                                            borehole_temperature=borehole_temperature,
+                                            domaine=domaine,
+                                            diffusion=diffusion,
+                                            evap_flux=evap_flux,
+                                            metamorphism=metamorphism,
+                                            sublimation=sublimation,
+                                            save_surface=surface,
+                                            kinemodel=kinemodel,
+                                            equilibmodel=equilibmodel,
+                                            metabs=metabs,
+                                            meta_flux_boost=meta_flux_boost,
+                                            firn_temperature_profile=firn_temperature_profile,
+                                            Tamplitude_daily=Tamplitude_daily,
+                                            res=res,  # why call it "res_output" if its the working res?
+                                            depth_output=depth_output,
+                                            output_format='full',
+                                            )
 
-    #unpack output
-    depth, depositiontime, d18O, dD, rho, sigma18, sigmaD, sigma18_firn,sigmaD_firn,sigma_ice, precip_amount,precipd18O,precipdD,surf_depth,d18O_array,dD_array,rho_array,temp_array,thinning,borehole_temp= output
+    # unpack output
+    depth, depositiontime, d18O, dD, rho, sigma18, sigmaD, sigma18_firn, sigmaD_firn, sigma_ice, precip_amount, precipd18O, precipdD, surf_depth, d18O_array, dD_array, rho_array, temp_array, masschange_array, flux_array, thinning, borehole_temp = output
 
     if surface:
+
         ds = xr.Dataset(
-        data_vars=dict(
-            #precipinput
-            precip = (["time"],precip_amount),
-            precipd18O = (["time"], precipd18O),
-            precipdexc = (["time"], precipdD-8*precipd18O),
-            #surfacepart
-            surfd18O = (["time","surfdepth"],d18O_array),
-            surfdexc =(["time","surfdepth"],dD_array-8*d18O_array ),
-            surfrho = (["time","surfdepth"],rho_array),
-            surftemp = (["time","surfdepth"],temp_array),
-            #firncorepart
-            rho = (["depth"],rho),
-            d18O = (["depth"],d18O),
-            dexc = (["depth"],dD-8*d18O),
-            sigma18 = (["depth"],sigma18*100),
-            sigmaD = (["depth"],sigmaD*100),
-            sigma18_firn = (["depth"],sigma18_firn*100),
-            sigmaD_firn = (["depth"],sigmaD_firn*100),
-            sigmaice = (["depth"],sigma_ice*100),
-            deposition_time = (["depth"],depositiontime), # in seconds since 1-1-1970
-            #icecorepart
-            thinning = (["depth"],thinning),
-            borehole_temp = (["depth"],borehole_temp)
-        ),
-        coords=dict(
-            time = time,
-            depth = depth,
-            surfdepth = surf_depth,
-        ),
+            data_vars=dict(
+                # precipinput
+                precip=(["time"], precip_amount),
+                precipd18O=(["time"], precipd18O),
+                precipdexc=(["time"], precipdD - 8 * precipd18O),
+                # surfacepart
+                surfd18O=(["time", "surfdepth"], d18O_array),
+                surfdexc=(["time", "surfdepth"], dD_array - 8 * d18O_array),
+                surfrho=(["time", "surfdepth"], rho_array),
+                surftemp=(["time", "surfdepth"], temp_array),
+                surfdmass=(["time", "surfdepth"], masschange_array),
+                surfflux=(["time", "surfdepth"], flux_array),
+                # firncorepart
+                rho=(["depth"], rho),
+                d18O=(["depth"], d18O),
+                dexc=(["depth"], dD - 8 * d18O),
+                sigma18=(["depth"], sigma18 * 100),
+                sigmaD=(["depth"], sigmaD * 100),
+                sigma18_firn=(["depth"], sigma18_firn * 100),
+                sigmaD_firn=(["depth"], sigmaD_firn * 100),
+                sigmaice=(["depth"], sigma_ice * 100),
+                deposition_time=(["depth"], depositiontime),  # in seconds since 1-1-1970
+                deposition_date=(["depth"], seconds_to_date(depositiontime)),
+                # icecorepart
+                thinning=(["depth"], thinning),
+                borehole_temp=(["depth"], borehole_temp)
+            ),
+            coords=dict(
+                time=time,
+                depth=depth,
+                surfdepth=surf_depth,
+            ),
         )
+
     else:
         ds = xr.Dataset(
-        data_vars=dict(
-            #precipinput
-            precip = (["time"],precip_amount),
-            precipd18O = (["time"], precipd18O),
-            precipdexc = (["time"], precipdD-8*precipd18O),
-            #firncorepart
-            rho = (["depth"],rho),
-            d18O = (["depth"],d18O),
-            dexc = (["depth"],dD-8*d18O),
-            sigma18 = (["depth"],sigma18*100),
-            sigmaD = (["depth"],sigmaD*100),
-            sigma18_firn = (["depth"],sigma18_firn*100),
-            sigmaD_firn = (["depth"],sigmaD_firn*100),
-            sigmaice = (["depth"],sigma_ice*100),
-            deposition_time = (["depth"],depositiontime), # in seconds since 1-1-1970
-            #icecorepart
-            thinning = (["depth"],thinning),
-            borehole_temp = (["depth"],borehole_temp)
-        ),
-        coords=dict(
-            time = time,
-            depth = depth,
-        ),
+            data_vars=dict(
+                # precipinput
+                precip=(["time"], precip_amount),
+                precipd18O=(["time"], precipd18O),
+                precipdexc=(["time"], precipdD - 8 * precipd18O),
+                # firncorepart
+                rho=(["depth"], rho),
+                d18O=(["depth"], d18O),
+                dexc=(["depth"], dD - 8 * d18O),
+                sigma18=(["depth"], sigma18 * 100),
+                sigmaD=(["depth"], sigmaD * 100),
+                sigma18_firn=(["depth"], sigma18_firn * 100),
+                sigmaD_firn=(["depth"], sigmaD_firn * 100),
+                sigmaice=(["depth"], sigma_ice * 100),
+                deposition_time=(["depth"], depositiontime),  # in seconds since 1-1-1970
+                deposition_date=(["depth"], seconds_to_date(depositiontime)),
+                # icecorepart
+                thinning=(["depth"], thinning),
+                borehole_temp=(["depth"], borehole_temp)
+            ),
+            coords=dict(
+                time=time,
+                depth=depth,
+            ),
         )
 
     return ds
