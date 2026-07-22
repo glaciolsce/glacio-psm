@@ -19,15 +19,23 @@ Case study using isotopes composition outputs of isotopic-enabled GCM (Global Cl
 # Installation
 
 > [!tip] Use virtual environment
-> Before going further, make sure you have an active virtual enviroment.
+> Before going further, make sure you have an active virtual environment.
 > Python environments ensure the dependency conflicts don't occur.
 > Use `python -m venv my_venv && source my_venv/bin/activate` or tools like [uv](https://docs.astral.sh/uv/getting-started/)
 > to create your environment.
 
-## For pure usage
+## For pure usage with pip
 
 ```sh
 pip install git+https://gitlab.in2p3.fr/ipsl/lsce/glaccios/glacio-psm.git
+```
+
+## For pure usage with conda
+
+```sh
+conda activate "<YOUR_ENVIRONMENT>"
+# We use the fact, that currently activated Python comes from the conda
+python -m pip install git+https://gitlab.in2p3.fr/ipsl/lsce/glaccios/glacio-psm.git
 ```
 
 ## For development
