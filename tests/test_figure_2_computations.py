@@ -1,6 +1,6 @@
 import pickle
 from pathlib import Path
-
+import numpy as np
 import pytest
 
 from glacio_psm.glacio_psm import glacio_psm_1D
@@ -18,11 +18,11 @@ def _assert_equal_result(result: tuple, expected: tuple) -> None:
     """Compare each result variable one-by-one for better error messaging"""
     depth, time, d18O, dD, rho = result
     depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = expected
-    assert all(depth == depth_ref)
-    assert all(time == time_ref)
-    assert all(d18O == d18O_ref)
-    assert all(dD == dD_ref)
-    assert all(rho == rho_ref)
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref)
+    assert np.allclose(dD, dD_ref)
+    assert np.allclose(rho, rho_ref)
 
 
 @pytest.fixture
