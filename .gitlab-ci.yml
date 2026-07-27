@@ -1,0 +1,11 @@
+stages:
+  - unit_test
+
+run-unit-tests:
+  stage: unit_test
+  image: ghcr.io/astral-sh/uv:python3.14-alpine3.23
+  before_script:
+    - uv venv --system
+    - uv pip install -e .
+  script:
+    - uv run pytest -vv
