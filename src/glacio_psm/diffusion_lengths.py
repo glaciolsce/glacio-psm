@@ -1,7 +1,5 @@
 import numpy as np
 import glacio_psm.iso_physics as physics
-from glacio_psm.iso_physics import Diffusivity_triple
-from glacio_psm.iso_physics import Diffusivity_OLD as Diffusivity
 
 
 def Diffusionlength_1D_triple(depth, rho, tfirn, sp, accu):
@@ -206,7 +204,7 @@ def Diffusionlength_OLD(depth, rho, temp, sp, accu):
 
     # Calculation of the diffusivity
 
-    D18, DD = Diffusivity(rho, temp, sp)
+    D18, DD = physics.Diffusivity(rho, temp, sp)
 
     # Integrate diffusivity along the density gradient to obtain the diffusion length (cm)
     var18 = 2 * rho ** 2 * dtdrho * D18
