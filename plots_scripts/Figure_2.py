@@ -12,8 +12,8 @@ import pandas as pd
 # for the unit tests
 SAVE_UNIT_TEST_RESULTS = False
 
-def save_unit_test_data(filename: str, variables: tuple) -> None:
-    """Save tuple of variables to a pickle file.
+def save_unit_test_data(filename: str, variables: dict | tuple) -> None:
+    """Save tuple or dict of variables to a pickle file.
 
     The saved variables will be later used in unit tests to test, if
     the glacio_psm_1D() method is not diverging from the reference
@@ -166,17 +166,20 @@ print("TEMPERATURE AT CONSTANT PRECIP")
 
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
-save_unit_test_data("fig2_01_const_precip_input.pkl", (time_in, temp, prec_cte, res, sp))
-depth, time, d18O, dD, rho = (
-    glacio_psm.glacio_psm_1D(
-    time_in,
-    temp,
-    prec_cte,
-    res = res,
-    sp = np.mean(sp)
-    ))
+save_unit_test_data(
+    "fig2_01_const_precip_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec_cte,
+        "res": res,
+        "sp": sp,
+    },
+)
+depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
+    time_in, temp, prec_cte, res=res, sp=np.mean(sp)
+)
 save_unit_test_data("fig2_01_const_precip_output.pkl", (depth, time, d18O, dD, rho))
-
 x = depth
 y = d18O
 
@@ -228,7 +231,16 @@ plt.savefig("figure_1_a.pdf",
 # # # #============================================================================
 print("PRECIP INTERMITENCY")
 
-save_unit_test_data("fig2_02_precip_intermitency_input.pkl", (time_in, temp, prec, res, sp))
+save_unit_test_data(
+    "fig2_02_precip_intermitency_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -292,7 +304,17 @@ plt.savefig("figure_1_b.pdf",
 # # #============================================================================
 print("STRAT. NOISE + SUBL. + META")
 
-save_unit_test_data("fig2_03_stratigraphic_noise_input.pkl", (time_in, temp, prec, res, sp, evap_DC))
+save_unit_test_data(
+    "fig2_03_stratigraphic_noise_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -360,7 +382,17 @@ plt.savefig("figure_1_c.pdf",
 # # #============================================================================
 print("DENSIFICATION + Mixing")
 
-save_unit_test_data("fig2_04_densification_input.pkl", (time_in, temp, prec, res, sp, evap_DC))
+save_unit_test_data(
+    "fig2_04_densification_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -431,7 +463,17 @@ plt.savefig("figure_1_d.pdf",
 # # #============================================================================
 print("FIRN DIFFUSION")
 
-save_unit_test_data("fig2_05_firn_diffusion_input.pkl", (time_in, temp, prec, res, sp, evap_DC))
+save_unit_test_data(
+    "fig2_05_firn_diffusion_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
