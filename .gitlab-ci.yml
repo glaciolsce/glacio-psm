@@ -3,9 +3,15 @@ stages:
 
 run-unit-tests:
   stage: unit_test
-  image: ghcr.io/astral-sh/uv:python3.14-alpine3.23
+  # Use Python 3.12 as this is the version used to create the test data
+  image: ghcr.io/astral-sh/uv:python3.12-alpine3.23
   before_script:
+    # Create new virtual environment
     - uv venv --system
+    # Install all dependencies as in the uv.lock
+    - uv sync --frozen
+    # Install this package
     - uv pip install -e .
   script:
+    # Run unit tests
     - uv run pytest -vv
