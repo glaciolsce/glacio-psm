@@ -1,3 +1,4 @@
+import pickle
 import xarray as xr
 import numpy as np
 from glacio_psm import glacio_psm
@@ -6,6 +7,21 @@ import nitime
 import matplotlib.pyplot as plt
 import pandas as pd
 
+#===================================================================
+# Change this flag to True, if you want to produce new reference data
+# for the unit tests
+SAVE_UNIT_TEST_RESULTS = False
+
+def save_unit_test_data(filename: str, variables: dict | tuple) -> None:
+    """Save tuple or dict of variables to a pickle file.
+
+    The saved variables will be later used in unit tests to test, if
+    the glacio_psm_1D() method is not diverging from the reference
+    implementation.
+    """
+    if SAVE_UNIT_TEST_RESULTS:
+        with open(filename, "wb") as f:
+            pickle.dump(variables, f)
 #===================================================================
 
 def resample(parameter, axis, weight, newaxis):
@@ -86,6 +102,7 @@ def logsmooth_python(psd, f, dflog=0.005):
 
 #===================================================================
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
+path = './data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
@@ -129,6 +146,13 @@ precipd18O = precipd18O.values.astype('float64')
 precipdD = precipdD.values.astype('float64')
 sp = sp.values.astype('float64')
 
+# sp might be a shapeless array, which is not accepted by glacio_psm_1D()
+if np.shape(sp) == ():
+    sp = sp[()]
+# or a singleton array
+elif np.shape(sp) == (1,):
+    sp = sp[0]
+
 evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 #===================================================================
@@ -142,16 +166,20 @@ print("TEMPERATURE AT CONSTANT PRECIP")
 
 prec_cte = np.mean(prec)*np.ones(np.shape(prec))
 
-depth, time, d18O, dD, rho = (
-    glacio_psm.glacio_psm_1D(
-    time_in,
-    temp,
-    prec_cte,
-    res = res,
-    sp = np.mean(sp)
-    ))
-
-
+save_unit_test_data(
+    "fig2_01_const_precip_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec_cte,
+        "res": res,
+        "sp": sp,
+    },
+)
+depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
+    time_in, temp, prec_cte, res=res, sp=np.mean(sp)
+)
+save_unit_test_data("fig2_01_const_precip_output.pkl", (depth, time, d18O, dD, rho))
 x = depth
 y = d18O
 
@@ -203,6 +231,16 @@ plt.savefig("figure_1_a.pdf",
 # # # #============================================================================
 print("PRECIP INTERMITENCY")
 
+save_unit_test_data(
+    "fig2_02_precip_intermitency_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -211,6 +249,7 @@ depth, time, d18O, dD, rho = (
     res = res,
     sp=sp
     ))
+save_unit_test_data("fig2_02_precip_intermitency_output.pkl", (depth, time, d18O, dD, rho))
 
 x = depth
 y = d18O
@@ -265,6 +304,17 @@ plt.savefig("figure_1_b.pdf",
 # # #============================================================================
 print("STRAT. NOISE + SUBL. + META")
 
+save_unit_test_data(
+    "fig2_03_stratigraphic_noise_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -278,6 +328,7 @@ depth, time, d18O, dD, rho = (
     sublimation = 'timeloop',
     metamorphism = 'timeloop',
     firn_temperature_profile = 'analytic'))
+save_unit_test_data("fig2_03_stratigraphic_noise_output.pkl", (depth, time, d18O, dD, rho))
 
 x = depth
 y = d18O
@@ -331,6 +382,17 @@ plt.savefig("figure_1_c.pdf",
 # # #============================================================================
 print("DENSIFICATION + Mixing")
 
+save_unit_test_data(
+    "fig2_04_densification_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -345,6 +407,7 @@ depth, time, d18O, dD, rho = (
     metamorphism='timeloop',
     sublimation='timeloop',
     rho_profil='HL')) # Herron-Langway densification
+save_unit_test_data("fig2_04_densification_output.pkl", (depth, time, d18O, dD, rho))
 
 x = depth
 y = d18O
@@ -400,6 +463,17 @@ plt.savefig("figure_1_d.pdf",
 # # #============================================================================
 print("FIRN DIFFUSION")
 
+save_unit_test_data(
+    "fig2_05_firn_diffusion_input.pkl",
+    {
+        "time": time_in,
+        "surf_temp": temp,
+        "precip_amount": prec,
+        "res": res,
+        "sp": sp,
+        "evap_flux": evap_DC,
+    },
+)
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -416,7 +490,7 @@ depth, time, d18O, dD, rho = (
     metamorphism='timeloop',
     sublimation='timeloop',
     measurement_noise = [0.5, 0.7]))
-
+save_unit_test_data("fig2_05_firn_diffusion_output.pkl", (depth, time, d18O, dD, rho))
 
 x = depth
 y = d18O
