@@ -80,14 +80,14 @@ def DensityHL_we(depthwe, rho, Tmean, accu):
 
     return depthsnow, rhod
 
-def Density_from_Snowpack(depthwe, temp_mean, rho_surface,param_logaccu):
+def Density_from_Snowpack(depthwe, surf_temp_mean, rho_surface,param_logaccu):
 
     init_logaccu = snow_pack.init_logaccu(surf_temp_mean, param_logaccu)
 
     depth_sunc = depthwe * 997 / rho_surface  # depth snow uncompacted
 
     rho_z = snow_pack.init_snowdensity(depth_sunc[1:],
-                               temp_mean,
+                               surf_temp_mean,
                                init_logaccu,
                                rho_surface)
 
@@ -95,7 +95,7 @@ def Density_from_Snowpack(depthwe, temp_mean, rho_surface,param_logaccu):
     depth_os = np.concatenate([[0],depth_os])
 
     rho_z = snow_pack.init_snowdensity(depth_sunc,
-                                       temp_mean,
+                                       surf_temp_mean,
                                        init_logaccu,
                                        rho_surface)
 

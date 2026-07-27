@@ -313,21 +313,31 @@ def glacio_psm_1D(time,
     # =======================================================================================
     # STEP 3.3 POST DEPOSITION: sublimation and metamorphism
     # =======================================================================================
-    d18O, dD, rho, surf_depth, d18O_array, dD_array, rho_array, temp_array, masschange_array, flux_array = surfmod.sublimation_metamorphism(
-        d18O,
-        dD, rho, depth,
-        time,
-        surf_temp,
-        depth_raw_uncompacted,
-        evap_flux,
-        metamorphism,
-        sublimation,
-        Tanalytic,
-        Dtherm,
-        firn_temperature_profile= firn_temperature_profile,
-        Tamplitude_daily= Tamplitude_daily,
-        save_surface=save_surface,
-        output_format=output_format)
+    if evap_flux is not None:
+        d18O, dD, rho, surf_depth, d18O_array, dD_array, rho_array, temp_array, masschange_array, flux_array = surfmod.sublimation_metamorphism(
+            d18O,
+            dD, rho, depth,
+            time,
+            surf_temp,
+            depth_raw_uncompacted,
+            evap_flux,
+            metamorphism,
+            sublimation,
+            Tanalytic,
+            Dtherm,
+            firn_temperature_profile= firn_temperature_profile,
+            Tamplitude_daily= Tamplitude_daily,
+            save_surface=save_surface,
+            output_format=output_format)
+
+    else:
+        d18O_array = None
+        dD_array = None
+        rho_array = None
+        temp_array = None
+        masschange_array = None
+        flux_array = None
+        surf_depth = None
 
     print('done STEP 3')
     # =======================================================================================

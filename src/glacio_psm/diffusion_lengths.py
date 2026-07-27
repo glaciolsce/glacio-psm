@@ -1,7 +1,7 @@
 import numpy as np
 import glacio_psm.iso_physics as physics
-from glacio_psm.iso_physics import Diffusivity_triple
-from glacio_psm.iso_physics import Diffusivity_OLD as Diffusivity
+# from glacio_psm.iso_physics import Diffusivity_triple
+from glacio_psm.iso_physics import Diffusivity as Diffusivity
 
 
 def Diffusionlength_1D_triple(depth, rho, tfirn, sp, accu):

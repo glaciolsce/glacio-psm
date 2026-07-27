@@ -186,8 +186,8 @@ def densification(depositiontime,
     #and therefore we should bin depthsnow[ind] and d18O[ind] in regular snow bins
     #depthwe = np.array(depthwehires)
     if True: #subsample
-        depthwehires = np.arange(0,max(depthwe),osp)
-        ind = np.digitize(depthwehires,depthwe)
+        depthwehires = np.arange(0,max(depthwe), osp)
+        ind = np.digitize(depthwehires, depthwe)
         depthwe = depthwehires
     else: # no subsample
         ind = np.arange(len(d18O))
@@ -204,7 +204,7 @@ def densification(depositiontime,
     elif type(rho_profil) == str and rho_profil == 'snowpack':
 
         depth_snow, rho = Density_from_Snowpack(depthwe, surf_temp_mean - 273.15,
-                                                            rho_surf_mean,param_logaccu)
+                                                            rho_surf_mean, param_logaccu)
 
     elif type(rho_profil) == np.ndarray:  # we apply a polynomial model of densification
         rho_profil[-1] = rho_surf_mean
@@ -218,7 +218,7 @@ def densification(depositiontime,
     d18O = scipy.stats.binned_statistic(depth_snow, d18O[ind], bins=depth_bins)[0]
     dD = scipy.stats.binned_statistic(depth_snow, dD[ind], bins=depth_bins)[0]
     depositiontime = scipy.stats.binned_statistic(depth_snow, depositiontime[ind], bins=depth_bins)[0]
-    rho = scipy.stats.binned_statistic(depth_snow, rho[ind], bins=depth_bins)[0]
+    rho = scipy.stats.binned_statistic(depth_snow, rho, bins=depth_bins)[0]
 
     depth = depth_bins[:-1]  # bin edges for scipy.binned_statistics have one more value than the target detph array
     # silencing these cleaning steps because they might cause depth to be non regular

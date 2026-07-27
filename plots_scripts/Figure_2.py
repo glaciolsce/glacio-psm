@@ -415,7 +415,7 @@ depth, time, d18O, dD, rho = (
     evap_flux=evap_DC,
     metamorphism='timeloop',
     sublimation='timeloop',
-    measurement_noise = [0.5, 0.7]))
+))
 
 
 x = depth
@@ -473,13 +473,20 @@ print('thinning')
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/Documents/Thinning_temp_EDC.xlsx'
 
 thinning_file = pd.read_excel(path)
-# thinning_file = thinning_file[['depth', 'thinning']]
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/TRACEoutputs_data.csv'
+trace_output = pd.read_csv(path)
+
+time_paleo = trace_output.iloc[:,0].values
+T_paleo = trace_output.iloc[:,1].values
+T_anomaly = T_paleo - np.mean(T_paleo)
+time_paleo = (time_paleo - time_paleo[0])*(3600*24*365)
 
 start = pd.to_datetime(time_LMDZ[0]).year
 end = pd.to_datetime(time_LMDZ[-1]).year
 
 n_years = end - start + 1  # = 46
-factor = int(100 / n_years)
+factor = int(10000 / n_years)
 
 prec = np.tile(prec, factor)
 temp = np.tile(temp, factor)
@@ -488,6 +495,19 @@ precipdD = np.tile(precipdD, factor)
 evap_DC = np.tile(evap_DC, factor)
 
 time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
+
+T_long = np.interp(
+    time_in,
+    time_paleo,
+    T_anomaly
+)
+
+window = 365
+kernel = np.ones(window) / window
+
+T_smooth = np.convolve(T_long, kernel, mode="same")
+
+temp = temp + T_smooth
 
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(

@@ -50,3 +50,29 @@ def moving_average_nan(x, window):
     count = np.convolve(np.ones_like(x), kernel, mode='same')
 
     return sum_x / count
+
+
+def get_monthind(time):
+
+
+    # input: time in seconds since 1970
+
+    # To be strictly correct for 400ky simulations one should
+    # use some kind of astronomical library to get the right seasonality with orbital parameter drifts
+    # for now, just a quick and dirty version
+
+    # alternatively, the PSM should be coded in years with seasonal effects
+    # managed in the same way as we do for daily effects (mean seasonal effect)
+    
+    # from time given as seconds from 1970, gives the month of the corresponding date
+    # number of seconds in 400 years in the gregorian calendar (2000-2399)
+    # = 400*seconds in one years minus the "non gap year" days of 2100,2200,2300, etc...
+
+    secondsin400years = int(365.25 * 400 * 24 * 3600 - 3 * 24 * 3600)
+
+    timemodulo = time % secondsin400years
+    # return timemodulo
+    datemodulo = np.datetime64('1970-01-01') + (timemodulo).astype('timedelta64[s]')
+    monthind = pd.DatetimeIndex(datemodulo).month.values - 1
+
+    return monthind

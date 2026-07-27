@@ -11,6 +11,7 @@ from tqdm.notebook import tqdm
 from glacio_psm.temperature import make_tanalytic_fast, Tdaily, get_daily_cycle_amplitudes
 import xarray as xr
 import pandas as pd
+from glacio_psm.utils.utils import seconds_to_date, get_monthind
 
 # from glacio_psm.utils.utils import moving_average_nan
 
@@ -361,9 +362,13 @@ def sublimation_metamorphism(d18O,
 
     dt = np.diff(time)[0]
     res = np.mean(np.diff(depth))
+    nyears = int((time[-1] - time[0]) / 24 / 365.25 / 3600)
 
+    # Version TEMP pour article à TODO: à suprimer avant publication
     ##########################################################
     ##########################################################
+
+
     # start block: the goal of this block is to go from Tamplitude_daily (several inputs possible)
     #              -> to a 1-D array of length(time) with amplitude for each day
 
@@ -374,9 +379,10 @@ def sublimation_metamorphism(d18O,
     # (if input is otherwise daily) a pandas series with 6-hourly input or less to compute
     #                               the daily amplitude to be used for daily analytic temperature profiles
 
-    date = np.datetime64('1970-01-01') + (time * 1e9).astype('timedelta64[ns]')
-
     if type(Tamplitude_daily) == str and Tamplitude_daily == 'input':
+        if nyears > 1000:
+            raise ValueError(
+                "Tamplitude_daily as 'input' only available on input less than 1000 years (requires datetime libraries)")
 
         if dt > 6 * 3600:
 
@@ -384,7 +390,7 @@ def sublimation_metamorphism(d18O,
             Alternatively, provide daily temperature amplitudes as a list of length 12 with amplitudes for each month")
 
         else:
-
+            date = np.datetime64('1970-01-01') + (time * 1e9).astype('timedelta64[ns]')
             Tamplitudes12 = get_daily_cycle_amplitudes(date, tsurf)
             # an array of length(time) which associate each day to the daily amplitude of the day's month
 
@@ -399,21 +405,75 @@ def sublimation_metamorphism(d18O,
 
     elif type(Tamplitude_daily) == pd.Series:
         temphourly = Tamplitude_daily.values
-        datehourly = date.index
+        datehourly = Tamplitude_daily.index
         Tamplitudes12 = get_daily_cycle_amplitudes(datehourly, temphourly)
 
     elif Tamplitude_daily == 'DC':
         # default values for Dome C calculated from the observational Dataset of Ollivier et al. 2025 for 2018-2021.
         Tamplitudes12 = [7.5, 7.5, 5, 1, 0.0, 0.0, 0.0, 0.0, 3, 7, 7.5, 7.5]
 
-    # print('Daily temperature amplitudes for Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec = ', Tamplitudes12)
+    print('Daily temperature amplitudes for Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec = ', Tamplitudes12)
 
     # monthind: an array of length(time) which associate each day with the day's month
-    monthind = pd.DatetimeIndex(date).month.values - 1
+    monthind = get_monthind(time)
 
     # end block
     ######################################################
     ######################################################
+
+# Version DEF
+    # ##########################################################
+    # ##########################################################
+    # # start block: the goal of this block is to go from Tamplitude_daily (several inputs possible)
+    # #              -> to a 1-D array of length(time) with amplitude for each day
+    #
+    # # Tamplitude_daily is either
+    # # a string 'from input' -> computes from input and input should be AT LEAST 6 hourly
+    # # a float -> constant daily amplitude cycle, should be representative of summer
+    # # a list/array of size 12
+    # # (if input is otherwise daily) a pandas series with 6-hourly input or less to compute
+    # #                               the daily amplitude to be used for daily analytic temperature profiles
+    #
+    # date = np.datetime64('1970-01-01') + (time * 1e9).astype('timedelta64[ns]')
+    #
+    # if type(Tamplitude_daily) == str and Tamplitude_daily == 'input':
+    #
+    #     if dt > 6 * 3600:
+    #
+    #         raise ValueError(" Tamplitude_daily was set as 'input': Please provide input at resolution higher or equal to 6-hourly.\
+    #         Alternatively, provide daily temperature amplitudes as a list of length 12 with amplitudes for each month")
+    #
+    #     else:
+    #
+    #         Tamplitudes12 = get_daily_cycle_amplitudes(date, tsurf)
+    #         # an array of length(time) which associate each day to the daily amplitude of the day's month
+    #
+    # elif type(Tamplitude_daily) == float:
+    #     Tamplitudes12 = np.full(12, Tamplitude_daily)
+    #
+    # elif type(Tamplitude_daily) == list:
+    #     if len(Tamplitude_daily) != 12:
+    #         raise ValueError(" Tamplitude_daily should be a list of length 12 with amplitudes for each month")
+    #     else:
+    #         Tamplitudes12 = np.array(Tamplitude_daily)
+    #
+    # elif type(Tamplitude_daily) == pd.Series:
+    #     temphourly = Tamplitude_daily.values
+    #     datehourly = date.index
+    #     Tamplitudes12 = get_daily_cycle_amplitudes(datehourly, temphourly)
+    #
+    # elif Tamplitude_daily == 'DC':
+    #     # default values for Dome C calculated from the observational Dataset of Ollivier et al. 2025 for 2018-2021.
+    #     Tamplitudes12 = [7.5, 7.5, 5, 1, 0.0, 0.0, 0.0, 0.0, 3, 7, 7.5, 7.5]
+    #
+    # # print('Daily temperature amplitudes for Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec = ', Tamplitudes12)
+    #
+    # # monthind: an array of length(time) which associate each day with the day's month
+    # monthind = pd.DatetimeIndex(date).month.values - 1
+    #
+    # # end block
+    # ######################################################
+    # ######################################################
 
     # on va simplifier tout ça plus tard
 
