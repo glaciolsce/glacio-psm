@@ -84,62 +84,62 @@ def glacio_psm_1D(time,
     # =======================================================================================
     # We could write a function to do so:
     #Checking format of inputs:
-    if type(time) != np.ndarray:
+    if not isinstance(time, np.ndarray):
         raise TypeError("time invalid. valid inputs are numpy.ndarray format ")
-    if type(precip_amount) != np.ndarray:
+    if not isinstance(precip_amount, np.ndarray):
         raise TypeError("precip_amount. valid inputs are numpy.ndarray format ")
-    if type(surf_temp) != np.ndarray:
+    if not isinstance(surf_temp, np.ndarray):
         raise TypeError("surf_temp. valid inputs are numpy.ndarray format ")
 
-    if np.isscalar(sp) == False:
-        if (np.shape(time) == np.shape(sp)) != True:
+    if not np.isscalar(sp):
+        if not np.shape(time) == np.shape(sp):
             raise TypeError("sp must be a scalar OR ndarray format with same length as time")
 
-    if (np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp)) == False :
+    if not np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp):
         raise ValueError("time, precip_amount and surf_temp must have same shape")
 
-    if precipd18O != None:
-        if type(precipd18O) != np.ndarray:
+    if precipd18O is not None:
+        if not isinstance(precipd18O, np.ndarray):
             raise TypeError("precipd18O. valid inputs are numpy.ndarray format ")
         if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipd18O):
             raise ValueError("time, precip_amount and surf_temp and precipd18O must have same shape")
 
-    if precipdD != None:
-        if type(precipdD) != np.ndarray:
+    if precipdD is not None:
+        if not isinstance(precipdD, np.ndarray):
             raise TypeError("precipdD. valid inputs are numpy.ndarray format ")
         if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipdD):
             raise ValueError("time, precip_amount and surf_temp and precipdD must have same shape")
 
-    if rho_surface != None:
+    if rho_surface is not None:
         if ~np.isscalar(rho_surface):
-            if type(rho_surface) != np.ndarray:
+            if not isinstance(rho_surface, np.ndarray):
                 raise TypeError("rho_surface. valid inputs are numpy.ndarray format IF NOT scalar")
             if np.shape(rho_surface) == np.shape(time):
                 raise ValueError("rho_surface must have same shape as time IF NOT scalar")
 
-    if np.isscalar(noise_level) != True:
+    if not np.isscalar(noise_level):
         raise TypeError("noise_level should be scalar [0 1]")
-    if np.isscalar(noise_scale_m) != True:
+    if not np.isscalar(noise_scale_m):
         raise TypeError("noise_scale_m should be scalar")
-    if np.isscalar(mixing_scale_m) != True:
+    if not np.isscalar(mixing_scale_m):
         raise TypeError("mixing_scale_m should be scalar")
 
     if rho_profil not in ['HL', 'snowpack']:
-        if rho_profil != np.ndarray:
+        if not isinstance(rho_profil, np.ndarray):
             raise TypeError("rho_profil should be either 'HL' or 'snowpack' or ndarray")
 
     if domaine not in ['Ant', 'Green']:
         raise TypeError("domaine should be either 'Ant' or 'Green' ")
     try:
         if thinning_profil not in [None, True]:
-          if thinning_profil != pd.DataFrame:
+            if not isinstance(thinning_profil, pd.DataFrame):
+                raise TypeError("thinning_profil should be either None or True or pd.DataFrame")
+    except:
+        if not isinstance(thinning_profil, pd.DataFrame):
             raise TypeError("thinning_profil should be either None or True or pd.DataFrame")
-    except :
-        if type(thinning_profil) != pd.DataFrame:
-            raise TypeError("thinning_profil should be either None or True or pd.DataFrame")
-        if type(thinning_profil) == pd.DataFrame:
+        else:
             if len(thinning_profil.columns) == 3:
-                if np.all(thinning_profil.columns == ['depth', 'thinning', 'temperature']) != True:
+                if not np.all(thinning_profil.columns == ['depth', 'thinning', 'temperature']):
                     raise TypeError("thinning_profil should be a pd.DataFrame with columns 'depth', 'thinning', 'temperature'")
             else :
                 raise TypeError("thinning_profil should be a pd.DataFrame with 3 columns: 'depth', 'thinning', 'temperature'")
@@ -148,7 +148,7 @@ def glacio_psm_1D(time,
         raise ValueError("diffusion invalid. valid inputs are False, 'mean' or 'seasonal' ")
 
     if evap_flux is not None:
-        if type(evap_flux) != np.ndarray:
+        if not isinstance(evap_flux, np.ndarray):
             raise TypeError("evap_flux. valid inputs are np.ndarray format")
 
     if metamorphism not in [None,'timeloop','mockup']:
@@ -163,15 +163,15 @@ def glacio_psm_1D(time,
         raise ValueError("firn_temperature_profile invalid. valid inputs are 'analytic' or 'numeric'")
 
     if measurement_noise is not None:
-        if type(measurement_noise) != list :
+        if not isinstance(measurement_noise, list):
             raise TypeError("measurement_noise. valid inputs are list with a length of 2")
 
     if res is not None:
-        if np.isscalar(res) != True:
+        if not np.isscalar(res):
             raise TypeError("if 'res' is given, it should be scalar")
 
     if depth_output is not None:
-        if type(depth_output) != np.ndarray:
+        if not isinstance(depth_output, np.ndarray):
             raise TypeError("depth_output invalid. if depth_output given, valid inputs are numpy.ndarray format ")
 
     if output_format not in ['vfc', 'full']:

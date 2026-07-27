@@ -1,0 +1,29 @@
+workflow:
+  # *** Setup rules for the whole pipeline ***
+  rules:
+    # 1) Run CI on merge requests (creates detached pipelines, non-visible on the main branch)
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # 2) Run CI on main branch (pipeline for merged results doesn't work for the non-premium GitLab version)
+    # More info about merged results: https://docs.gitlab.com/ee/ci/pipelines/pipelines_for_merged_results.html
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - unit_test
+
+run-unit-tests:
+  stage: unit_test
+  # Use Python 3.12 as this is the version used to create the test data
+  image: ghcr.io/astral-sh/uv:python3.12-alpine3.23
+  tags:
+    - ccin2p3
+    - x64
+  before_script:
+    # Create new virtual environment
+    - uv venv --system
+    # Install all dependencies as in the uv.lock
+    - uv sync --frozen
+    # Install this package
+    - uv pip install -e .
+  script:
+    # Run unit tests
+    - uv run pytest -vv
