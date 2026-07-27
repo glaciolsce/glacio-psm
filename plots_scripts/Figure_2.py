@@ -129,6 +129,13 @@ precipd18O = precipd18O.values.astype('float64')
 precipdD = precipdD.values.astype('float64')
 sp = sp.values.astype('float64')
 
+# sp might be a shapeless array, which is not accepted by glacio_psm_1D()
+if np.shape(sp) == ():
+    sp = sp[()]
+# or a singleton array
+elif np.shape(sp) == (1,):
+    sp = sp[0]
+
 evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24 #passage en kg.m2.day (factor 2 is a correction for LMDZ outputs to fit obs.)
 
 #===================================================================
