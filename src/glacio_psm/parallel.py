@@ -81,13 +81,13 @@ def compute_on_latlon_domain(
                 lon,
                 time=time,
                 # Required variables
-                surf_temp=input_ds.tsol[:, lat, lon],
-                precip_amount=input_ds.precip[:, lat, lon],
+                surf_temp=input_ds.tsol[:, lat, lon].values,
+                precip_amount=input_ds.precip[:, lat, lon].values,
                 # Optional variables
-                precipd18O=input_ds.precipd18[:, lat, lon]
+                precipd18O=input_ds.precipd18[:, lat, lon].values
                 if "precipd18" in input_ds
                 else None,
-                precipdD=input_ds.precipdD[:, lat, lon]
+                precipdD=input_ds.precipdD[:, lat, lon].values
                 if "precipdD" in input_ds
                 else None,
                 depth_output=depth_output,
