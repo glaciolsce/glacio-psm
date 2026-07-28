@@ -19,7 +19,7 @@ def glacio_psm_1D(time,
                                    precip_amount,
                                    precipd18O = None,
                                    precipdD = None,
-                                   sp=650,
+                                   sp=650.,
                                    rho_surface = None,
                                    noise_level= 0,
                                    noise_scale_m = 0,
@@ -82,6 +82,13 @@ def glacio_psm_1D(time,
     # =======================================================================================
     #STEP 0: preparation | initialisation
     # =======================================================================================
+    # sp might be a shapeless array, which is not accepted by glacio_psm_1D()
+    if np.shape(sp) == ():
+        sp = sp[()]
+    # or a singleton array
+    elif np.shape(sp) == (1,):
+        sp = sp[0]
+
     # We could write a function to do so:
     #Checking format of inputs:
     if not isinstance(time, np.ndarray):

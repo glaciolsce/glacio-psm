@@ -88,7 +88,7 @@ def logsmooth_python(psd, f, dflog=0.005):
 
 #===================================================================
 
-extract_and_save('/Volumes/LSCE/Data/LMDZ_iso_NEW/' ,'/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/')
+# extract_and_save('/Volumes/LSCE/Data/LMDZ_iso_NEW/' ,'/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/')
 
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
 
@@ -96,7 +96,7 @@ prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
 prec_d18 = xr.open_dataarray(path + 'precipd18_LMDZ.nc')
 sp_LMDZ = xr.open_dataarray(path +'sp_LMDZ.nc')
 prec_dD = xr.open_dataarray(path +'precipdD_LMDZ.nc')
-temp_LMDZ = xr.open_dataarray(path +'temp_LMDZ.nc')
+temp_LMDZ = xr.open_dataarray(path +'t2m_LMDZ.nc')
 
 evap_DC = pd.read_csv(path +'lmdz_DC2.csv')
 evap_DC["time_counter"] = pd.to_datetime(evap_DC["time_counter"])
@@ -205,7 +205,7 @@ ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_a.pdf",
+plt.savefig("figure_2_a.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -267,7 +267,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_b.pdf",
+plt.savefig("figure_2_b.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -333,7 +333,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_c.pdf",
+plt.savefig("figure_2_c.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -403,7 +403,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_d.pdf",
+plt.savefig("figure_2_d.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -475,7 +475,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_e.pdf",
+plt.savefig("figure_2_e.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -548,7 +548,7 @@ y = d18O
 RGB = (187, 62, 143)
 color = tuple(x / 255 for x in RGB)
 
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
 
 for ax in ax_fig:
     ax.set_box_aspect(1)  # chaque subplot devient carré
@@ -586,7 +586,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_1_f.pdf",
+plt.savefig("figure_2_f.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')

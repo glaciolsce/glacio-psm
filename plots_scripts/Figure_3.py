@@ -304,7 +304,7 @@ precip = xr.open_dataarray(path + 'prec_LMDZ.nc')
 precip = precip.sel(lon=lon, lat=lat, method='nearest')
 precip = precip.sel(time=slice("1979", "2012"))
 
-temp = xr.open_dataarray(path +'temp_LMDZ.nc')
+temp = xr.open_dataarray(path +'t2m_LMDZ.nc')
 temp = temp.sel(lon=lon, lat=lat, method='nearest')
 temp = temp.sel(time=slice("1979", "2012"))
 
