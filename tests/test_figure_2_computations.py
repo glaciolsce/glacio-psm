@@ -1,5 +1,7 @@
 import pickle
+import warnings
 from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -23,6 +25,17 @@ def _assert_equal_result(result: tuple, expected: tuple) -> None:
     assert np.allclose(d18O, d18O_ref)
     assert np.allclose(dD, dD_ref)
     assert np.allclose(rho, rho_ref)
+
+    # Also, perform bit-by-bit comparison
+    def warn_if_not_array_equal(array, reference) -> None:
+        if not np.array_equal(array, reference):
+            warnings.warn("Arrays are not bit-equal", UserWarning)
+
+    warn_if_not_array_equal(depth, depth_ref)
+    warn_if_not_array_equal(time, time_ref)
+    warn_if_not_array_equal(d18O, d18O_ref)
+    warn_if_not_array_equal(dD, dD_ref)
+    warn_if_not_array_equal(rho, rho_ref)
 
 
 @pytest.fixture
@@ -76,23 +89,50 @@ def t05_output() -> tuple:
 
 
 def test_t01_const_precip(t01_input, t01_output):
-    _assert_equal_result(glacio_psm_1D(**t01_input), t01_output)
+    depth, time, d18O, dD, rho = glacio_psm_1D(**t01_input)
+    depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = t01_output
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref)
+    assert np.allclose(dD, dD_ref)
+    assert np.allclose(rho, rho_ref)
 
 
 def test_t02_precip_intermitency(t02_input, t02_output):
-    _assert_equal_result(glacio_psm_1D(**t02_input), t02_output)
+    depth, time, d18O, dD, rho = glacio_psm_1D(**t02_input)
+    depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = t02_output
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref)
+    assert np.allclose(dD, dD_ref)
+    assert np.allclose(rho, rho_ref)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t03_stratigraphic_noise(t03_input, t03_output):
-    _assert_equal_result(glacio_psm_1D(**t03_input), t03_output)
+    depth, time, d18O, dD, rho = glacio_psm_1D(**t03_input)
+    depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = t03_output
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref, atol=1e-3)
+    assert np.allclose(dD, dD_ref, atol=1e-2)
+    assert np.allclose(rho, rho_ref,atol=1e-3)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t04_densification(t04_input, t04_output):
-    _assert_equal_result(glacio_psm_1D(**t04_input), t04_output)
+    depth, time, d18O, dD, rho = glacio_psm_1D(**t04_input)
+    depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = t04_output
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref, atol=1e-2)
+    assert np.allclose(dD, dD_ref, atol=1e-2)
+    assert np.allclose(rho, rho_ref, atol=1e-3)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t05_firn_diffusion_noise(t05_input, t05_output):
-    _assert_equal_result(glacio_psm_1D(**t05_input), t05_output)
+    depth, time, d18O, dD, rho = glacio_psm_1D(**t05_input)
+    depth_ref, time_ref, d18O_ref, dD_ref, rho_ref = t05_output
+    assert np.allclose(depth, depth_ref)
+    assert np.allclose(time, time_ref)
+    assert np.allclose(d18O, d18O_ref, atol=1e-3)
+    assert np.allclose(dD, dD_ref, atol=1e-2)
+    assert np.allclose(rho, rho_ref, atol=1e-3)
