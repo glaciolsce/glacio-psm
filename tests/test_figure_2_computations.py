@@ -1,5 +1,7 @@
 import pickle
+import warnings
 from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -23,6 +25,17 @@ def _assert_equal_result(result: tuple, expected: tuple) -> None:
     assert np.allclose(d18O, d18O_ref)
     assert np.allclose(dD, dD_ref)
     assert np.allclose(rho, rho_ref)
+
+    # Also, perform bit-by-bit comparison
+    def warn_if_not_array_equal(array, reference) -> None:
+        if not np.array_equal(array, reference):
+            warnings.warn("Arrays are not bit-equal", UserWarning)
+
+    warn_if_not_array_equal(depth, depth_ref)
+    warn_if_not_array_equal(time, time_ref)
+    warn_if_not_array_equal(d18O, d18O_ref)
+    warn_if_not_array_equal(dD, dD_ref)
+    warn_if_not_array_equal(rho, rho_ref)
 
 
 @pytest.fixture
@@ -83,16 +96,13 @@ def test_t02_precip_intermitency(t02_input, t02_output):
     _assert_equal_result(glacio_psm_1D(**t02_input), t02_output)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t03_stratigraphic_noise(t03_input, t03_output):
     _assert_equal_result(glacio_psm_1D(**t03_input), t03_output)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t04_densification(t04_input, t04_output):
     _assert_equal_result(glacio_psm_1D(**t04_input), t04_output)
 
 
-@pytest.mark.skip("Failing due to randomness")
 def test_t05_firn_diffusion_noise(t05_input, t05_output):
     _assert_equal_result(glacio_psm_1D(**t05_input), t05_output)
