@@ -325,6 +325,42 @@ evap_DC = evap_DC.loc["1979":"2012"]
 time_LMDZ = precip.time.values
 time_in = time_LMDZ.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
 
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_temp.nc'
+ds = xr.open_dataset(
+    path,
+    engine="cfgrib"
+)
+ds = ds.sel(time=slice(None, "2012-12-31"))
+temp_era = np.squeeze(ds.t2m.values)
+time = np.squeeze(ds.time.values)
+time_era = time.astype('int64') // 1e9
+time_era = time_era - time_era[0]
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_evap.nc'
+ds = xr.open_dataset(
+    path,
+    engine="cfgrib"
+)
+ds = ds.sel(time=slice(None, "2012-12-31"))
+evap_era = np.squeeze(ds.e.values)
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_precip.nc'
+ds = xr.open_dataset(
+    path,
+    engine="cfgrib"
+)
+ds = ds.sel(time=slice(None, "2012-12-31"))
+precip_era = np.squeeze(ds.tp.values) * 86400
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_sp.nc'
+ds = xr.open_dataset(
+    path,
+    engine="cfgrib"
+)
+ds = ds.sel(time=slice(None, "2012-12-31"))
+sp_era = np.squeeze(ds.sp.values)/100
+
 #=============================================================
 # From TEMP
 #=============================================================
@@ -348,6 +384,27 @@ depth, time, d18O, dD, rho = (
 x = time / (24*3600*365.25) + 1970
 y = d18O
 
+#===========================
+
+depth_era, time_era, d18O_era, dD_era, rho_era = (
+    glacio_psm.glacio_psm_1D(
+    time_era,
+    temp_era,
+    precip_era/3,
+    res = 3e-2,
+    rho_profil='HL',
+    #diffusion = 'mean',
+    diffusion = 'seasonal',
+    sp=np.mean(sp_era),
+    evap_flux = evap_era,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    ))
+
+
+x_era = time_era / (24*3600*365.25) + 1940
+y_era = d18O_era
+
 # plt.plot(x, y, label = 'glacio-psm | temperature based')
 
 fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
@@ -357,8 +414,11 @@ ax = ax_fig[0]
 
 nan_mask = ~np.isnan(y)
 
-ax.plot(snowpit.Age, snowpit.d18O, label='Obs.', color='black')
-ax.plot(x[nan_mask], y[nan_mask], label = 'glacio-psm | temperature based', color='red')
+ax.plot(snowpit.Age, snowpit.d18O, label='Snowpit 2 Obs.', color='black')
+ax.plot(x[nan_mask], y[nan_mask], label = 'glacio-psm | temperature based LMDZ', color='red')
+
+nan_mask = ~np.isnan(y_era)
+ax.plot(x_era[nan_mask], y_era[nan_mask], label = 'glacio-psm | temperature based ERA', color='blue')
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -379,7 +439,7 @@ psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
 
 ax.loglog(frequencies, psd_smooth, linewidth=2, color='black')
 
-#==============
+#===========================
 
 age, d18 = make_equidistant(x, y, 0.03)
 
@@ -389,6 +449,16 @@ frequencies, psd  = mtm_psd(d18[nan_mask], fs=1.0 / (0.03), detrend=True)
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
 
 ax.loglog(frequencies, psd_smooth, linewidth=2, color='red')
+
+
+age, d18 = make_equidistant(x_era, y_era, 0.03)
+
+nan_mask = ~np.isnan(d18)
+
+frequencies, psd  = mtm_psd(d18[nan_mask], fs=1.0 / (0.03), detrend=True)
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, color='blue')
 
 ax.set_xlabel('Frequency (1/years)')
 ax.set_ylabel('PSD')
@@ -432,7 +502,7 @@ ax = ax_fig[0]
 
 nan_mask = ~np.isnan(y)
 
-ax.plot(snowpit.Age, snowpit.d18O, label='Obs.', color='black')
+ax.plot(snowpit.Age, snowpit.d18O, label='Snowpit 2 Obs.', color='black')
 ax.plot(x[nan_mask], y[nan_mask], label = 'glacio-psm | iso prec.', color='red')
 ax.legend()
 ax.set_xlabel('Age (years)')

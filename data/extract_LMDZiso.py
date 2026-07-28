@@ -45,9 +45,26 @@ def extract_and_save(model_path, path_outputs):
     temp_LMDZ = temp_LMDZ.drop_vars('time_centered')
 
     temp_LMDZ.to_netcdf(
-        path_outputs + "temp_LMDZ.nc",
+        path_outputs + "tsol_LMDZ.nc",
         encoding={
             "tsol": {
+                "zlib": True,  # Active la compression
+                "complevel": 5,  # Niveau de compression (1-9)
+                "chunksizes": (30, 48, 144)  # Taille des chunks (voir section suivante)
+            }
+        },
+        engine="netcdf4"  # Utilise le format NetCDF4 (plus efficace)
+    )
+    del temp_LMDZ
+
+    temp_LMDZ = xr.open_mfdataset(model_path + 't2m_LMDZiso_UVT12h_*_histday_ANT.nc')['t2m']
+    temp_LMDZ = temp_LMDZ.rename({'time_counter': 'time'})
+    temp_LMDZ = temp_LMDZ.drop_vars('time_centered')
+
+    temp_LMDZ.to_netcdf(
+        path_outputs + "t2m_LMDZ.nc",
+        encoding={
+            "t2m": {
                 "zlib": True,  # Active la compression
                 "complevel": 5,  # Niveau de compression (1-9)
                 "chunksizes": (30, 48, 144)  # Taille des chunks (voir section suivante)

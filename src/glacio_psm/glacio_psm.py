@@ -24,7 +24,7 @@ def glacio_psm_1D(time,
                                    noise_level= 0,
                                    noise_scale_m = 0,
                                    mixing_scale_m = 0,
-                                   rho_profil = 'HL',
+                                   rho_profil = None,
                                    domaine  = 'Ant',
                                    thinning_profil = None,
                                    diffusion=False,
@@ -101,7 +101,7 @@ def glacio_psm_1D(time,
     if precipd18O is not None:
         if not isinstance(precipd18O, np.ndarray):
             raise TypeError("precipd18O. valid inputs are numpy.ndarray format ")
-        if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipd18O):
+        if not np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipd18O):
             raise ValueError("time, precip_amount and surf_temp and precipd18O must have same shape")
 
     if precipdD is not None:
@@ -124,9 +124,9 @@ def glacio_psm_1D(time,
     if not np.isscalar(mixing_scale_m):
         raise TypeError("mixing_scale_m should be scalar")
 
-    if rho_profil not in ['HL', 'snowpack']:
+    if rho_profil not in [None, 'HL', 'snowpack']:
         if not isinstance(rho_profil, np.ndarray):
-            raise TypeError("rho_profil should be either 'HL' or 'snowpack' or ndarray")
+            raise TypeError("rho_profil should be either None, 'HL' or 'snowpack' or ndarray")
 
     if domaine not in ['Ant', 'Green']:
         raise TypeError("domaine should be either 'Ant' or 'Green' ")

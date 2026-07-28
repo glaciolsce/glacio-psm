@@ -502,6 +502,7 @@ def sublimation_metamorphism(d18O,
     meta_depth_array = np.arange(0, meta_window, res)
     meta_depth_e = int(np.ceil(meta_window / res))
 
+    susl = slice(0, int(1.5e-2 / res))  # surface slice: 1.5cm from surface
     # condition for applying condensation is that the surface is colder than the subsurface
     # the sublimation zone in the sub-surface is located around the inflexion point of the daily cycle
     # in the metamorphism sub-routine we will compute the average gradient between this zone

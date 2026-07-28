@@ -1,5 +1,7 @@
 import xarray as xr
 import numpy as np
+
+from data.extract_LMDZiso import extract_and_save
 from glacio_psm import glacio_psm
 import scipy.stats
 import nitime
@@ -85,6 +87,9 @@ def logsmooth_python(psd, f, dflog=0.005):
     return psd_smooth
 
 #===================================================================
+
+extract_and_save('/Volumes/LSCE/Data/LMDZ_iso_NEW/' ,'/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/')
+
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/'
 
 prec_LMDZ = xr.open_dataarray(path + 'prec_LMDZ.nc')
@@ -272,8 +277,8 @@ depth, time, d18O, dD, rho = (
     prec,
     res = res,
     sp=sp,
-    # noise_level=0.5,
-    # noise_scale_m=2e-2,
+    noise_level=0.5,
+    noise_scale_m=2e-2,
     evap_flux=evap_DC,
     sublimation = 'timeloop',
     metamorphism = 'timeloop',
@@ -341,9 +346,10 @@ depth, time, d18O, dD, rho = (
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
-    # mixing_scale_m=2e-2,
+    mixing_scale_m=5e-2,
     metamorphism='timeloop',
     sublimation='timeloop',
+    firn_temperature_profile='analytic',
     rho_profil='HL')) # Herron-Langway densification
 
 x = depth
@@ -406,15 +412,16 @@ depth, time, d18O, dD, rho = (
     temp,
     prec,
     res = res,
-    rho_profil='HL',
-    #diffusion = 'mean',
-    diffusion = 'seasonal',
     sp=sp,
     noise_level=0.5,
     noise_scale_m=2e-2,
     evap_flux=evap_DC,
     metamorphism='timeloop',
     sublimation='timeloop',
+    firn_temperature_profile='analytic',
+    mixing_scale_m=2e-2,
+    rho_profil='HL',
+    diffusion='seasonal'
 ))
 
 
@@ -515,14 +522,16 @@ depth, time, d18O, dD, rho = (
     temp,
     prec,
     res = res,
-    diffusion = 'seasonal',
-    sp = np.mean(sp),
-    noise_level = 0.5,
-    noise_scale_m = 2e-2,
-    evap_flux = evap_DC,
-    metamorphism = 'timeloop',
-    sublimation = 'timeloop',
-    firn_temperature_profile = 'analytic',
+    sp=np.mean(sp),
+    noise_level=0.5,
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    firn_temperature_profile='analytic',
+    mixing_scale_m=2e-2,
+    rho_profil='HL',
+    diffusion='seasonal',
     thinning_profil = thinning_file,
     output_format = 'vfc'))
 
