@@ -3,11 +3,26 @@ import numpy as np
 
 from glacio_psm.extract_LMDZiso import extract_and_save
 from glacio_psm import glacio_psm
+import pickle
 import scipy.stats
 import nitime
 import matplotlib.pyplot as plt
 import pandas as pd
 
+#===================================================================
+# Change this to True in order to prepare the input/output pickle files
+# for the unit tests.
+SAVE_UNIT_TEST_RESULTS = False
+def save_unit_test_data(filename: str, variables: tuple) -> None:
+    """Save tuple of variables to a pickle file.
+
+    The saved variables will be later used in unit tests to test, if
+    the glacio_psm_1D() method is not diverging from the reference
+    implementation.
+    """
+    if SAVE_UNIT_TEST_RESULTS:
+        with open(filename, "wb") as f:
+            pickle.dump(variables, f)
 #===================================================================
 
 def resample(parameter, axis, weight, newaxis):
