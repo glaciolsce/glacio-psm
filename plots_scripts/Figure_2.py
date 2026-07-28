@@ -1,7 +1,7 @@
 import xarray as xr
 import numpy as np
 
-from data.extract_LMDZiso import extract_and_save
+from glacio_psm.extract_LMDZiso import extract_and_save
 from glacio_psm import glacio_psm
 import scipy.stats
 import nitime
