@@ -109,7 +109,7 @@ def glacio_psm_1D(time,
     if precipdD is not None:
         if not isinstance(precipdD, np.ndarray):
             raise TypeError("precipdD. valid inputs are numpy.ndarray format ")
-        if np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipdD):
+        if not np.shape(time) == np.shape(precip_amount) == np.shape(surf_temp) == np.shape(precipdD):
             raise ValueError("time, precip_amount and surf_temp and precipdD must have same shape")
 
     if rho_surface is not None:
@@ -126,9 +126,17 @@ def glacio_psm_1D(time,
     if not np.isscalar(mixing_scale_m):
         raise TypeError("mixing_scale_m should be scalar")
 
-    if rho_profil not in [None, 'HL', 'snowpack']:
-        if not isinstance(rho_profil, np.ndarray):
-            raise TypeError("rho_profil should be either None, 'HL' or 'snowpack' or ndarray")
+    if rho_profil is None:
+        pass
+    elif isinstance(rho_profil, str):
+        if rho_profil not in ("HL", "snowpack"):
+            raise ValueError(f"Unknown rho_profil: {rho_profil}")
+    elif isinstance(rho_profil, np.ndarray):
+        pass
+    else:
+        raise TypeError(
+            "rho_profil should be either None, 'HL', 'snowpack' or a numpy.ndarray"
+        )
 
     if domaine not in ['Ant', 'Green']:
         raise TypeError("domaine should be either 'Ant' or 'Green' ")
@@ -217,7 +225,11 @@ def glacio_psm_1D(time,
     # If sublimation => mean_accumulation change
     if evap_flux is not None:
         subl = np.sum(evap_flux)/ ((time[-1] - time[0]) / (365.25 * 24 * 3600))
+
+        print('subl (mm of we): ', subl)
+
         mean_accu = mean_accu-subl
+
         if sublimation is None:
             sublimation = 'timeloop'
             print("Warning: evap_flux was given -> sublimation changed to 'timeloop'")
@@ -227,10 +239,10 @@ def glacio_psm_1D(time,
     surf_temp_mean = np.nanmean(surf_temp)
 
     if precipd18O is None:
-       precipd18O = np.where(mask_precip, surf_temp-273.15, np.nan)*0.49 -30.79 #0.46 ‰ ◦C−1
+       precipd18O = np.where(mask_precip, surf_temp-273.15, np.nan)*0.46 -32 #0.46 ‰ ◦C−1
     
     if precipdD is None:
-       precipdD = (8-0.78)*precipd18O-28
+       precipdD = (8-0.68)*precipd18O-25
 
     if res is None and depth_output is None:
         #print('no resolution specified, fall back to 1cm')

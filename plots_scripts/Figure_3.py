@@ -81,7 +81,6 @@ def _sa(y, smoothwidth, tol=0.5):
 
     return s / npoints
 
-
 def nanfastsmooth(y, w, smooth_type=1, tol=0.5):
     """
     Python version of MATLAB nanfastsmooth.
@@ -110,47 +109,6 @@ def nanfastsmooth(y, w, smooth_type=1, tol=0.5):
     else:
         raise ValueError("smooth_type must be 1, 2 or 3.")
 
-# def resample(parameter, axis, weight, newaxis):
-#
-#     if newaxis[0] > newaxis[-1]:
-#
-#         newaxis = np.concatenate([newaxis, [0]])
-#
-#         newaxis = np.flip(newaxis)
-#         axis = np.flip(axis)
-#         parameter = np.flip(parameter)
-#         weight = np.flip(weight)
-#
-#         ind = np.argwhere(~np.isnan(parameter))
-#
-#         sum_yz, _ = np.histogram(axis[ind], bins=newaxis, weights=parameter[ind] * weight[ind])
-#         sum_z, _ = np.histogram(axis[ind], bins=newaxis, weights=weight[ind])
-#
-#         # sum_yz, _ = np.histogram(axis, bins=newaxis, weights=parameter * weight)
-#         # sum_z, _ = np.histogram(axis, bins=newaxis, weights=weight)
-#
-#         parameter_res = sum_yz / sum_z
-#
-#         parameter_res = np.flip(parameter_res)
-#
-#     else:
-#         if newaxis[0] > 0:
-#             newaxis = np.concatenate([[0], newaxis])
-#         else:
-#             diff = np.mean(np.diff(newaxis))
-#             newaxis = np.concatenate([newaxis, [newaxis[-1] + diff]])
-#
-#         ind = np.argwhere(~np.isnan(parameter))
-#
-#         sum_yz, _ = np.histogram(axis[ind], bins=newaxis, weights=parameter[ind] * weight[ind])
-#         sum_z, _ = np.histogram(axis[ind], bins=newaxis, weights=weight[ind])
-#
-#         # sum_yz, _ = np.histogram(axis, bins=newaxis, weights=parameter * weight)
-#         # sum_z, _ = np.histogram(axis, bins=newaxis, weights=weight)
-#
-#         parameter_res = sum_yz / sum_z
-#
-#     return parameter_res[:]
 def make_equidistant(x, y, step=None):
     """
     Create an equidistant time series.
@@ -282,8 +240,11 @@ snowpit = pd.read_excel(
 snowpit = snowpit[['Depth ', 'Age', 'δ18O', 'd-ex']]
 snowpit.rename(columns={'Depth ': 'depth'}, inplace=True)
 snowpit.rename(columns={'δ18O': 'd18O'}, inplace=True)
+snowpit.rename(columns={'d-ex': 'dx'}, inplace=True)
 
 snowpit['depth'] = snowpit['depth']/100
+
+#Environ ~2 | 2.5 cm of we / an
 
 #==================================================
 # Loading data (model) at snowpit_2 location from LMDZ
@@ -308,6 +269,10 @@ temp = xr.open_dataarray(path +'t2m_LMDZ.nc')
 temp = temp.sel(lon=lon, lat=lat, method='nearest')
 temp = temp.sel(time=slice("1979", "2012"))
 
+temp_sol = xr.open_dataarray(path +'tsol_LMDZ.nc')
+temp_sol = temp_sol.sel(lon=lon, lat=lat, method='nearest')
+temp_sol = temp_sol.sel(time=slice("1979", "2012"))
+
 sp = xr.open_dataarray(path +'sp_LMDZ.nc')
 sp = sp.sel(lon=lon, lat=lat, method='nearest')
 sp = sp.sel(time=slice("1979", "2012"))
@@ -322,9 +287,12 @@ evap_DC = evap_DC.set_index("time_counter")
 evap_DC = evap_DC['evap']
 evap_DC = evap_DC.loc["1979":"2012"]
 
+evap_DC = 2**(evap_DC.values>0)*evap_DC.values*3600*24
+
 time_LMDZ = precip.time.values
 time_in = time_LMDZ.astype('int64') // 1_000_000_000 # datetime => timestamps in sec.
 
+#=================================================
 
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_temp.nc'
 ds = xr.open_dataset(
@@ -332,10 +300,10 @@ ds = xr.open_dataset(
     engine="cfgrib"
 )
 ds = ds.sel(time=slice(None, "2012-12-31"))
+# ds = ds.sel(time=slice("1979-01-01", "2012-12-31"))
 temp_era = np.squeeze(ds.t2m.values)
-time = np.squeeze(ds.time.values)
-time_era = time.astype('int64') // 1e9
-time_era = time_era - time_era[0]
+time_era = ds.time.astype('int64').values // 1e9
+time_era_in = time_era - time_era[0]
 
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_evap.nc'
 ds = xr.open_dataset(
@@ -343,7 +311,8 @@ ds = xr.open_dataset(
     engine="cfgrib"
 )
 ds = ds.sel(time=slice(None, "2012-12-31"))
-evap_era = np.squeeze(ds.e.values)
+# ds = ds.sel(time=slice("1979-01-01", "2012-12-31"))
+evap_era = np.squeeze(ds.e.values) * 86400 / 2.5
 
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_precip.nc'
 ds = xr.open_dataset(
@@ -351,7 +320,8 @@ ds = xr.open_dataset(
     engine="cfgrib"
 )
 ds = ds.sel(time=slice(None, "2012-12-31"))
-precip_era = np.squeeze(ds.tp.values) * 86400
+# ds = ds.sel(time=slice("1979-01-01", "2012-12-31"))
+precip_era = np.squeeze(ds.tp.values) * 86400 / 2.5
 
 path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/ERA_snowpit/Snowpit2_sp.nc'
 ds = xr.open_dataset(
@@ -359,12 +329,13 @@ ds = xr.open_dataset(
     engine="cfgrib"
 )
 ds = ds.sel(time=slice(None, "2012-12-31"))
+# ds = ds.sel(time=slice("1979-01-01", "2012-12-31"))
 sp_era = np.squeeze(ds.sp.values)/100
 
 #=============================================================
 # From TEMP
 #=============================================================
-
+# LMDZ
 depth, time, d18O, dD, rho = (
     glacio_psm.glacio_psm_1D(
     time_in,
@@ -374,8 +345,10 @@ depth, time, d18O, dD, rho = (
     rho_profil='HL',
     #diffusion = 'mean',
     diffusion = 'seasonal',
+    noise_level=0.8,
+    noise_scale_m=3e-2,
     sp=sp.values.mean(),
-    evap_flux = evap_DC.values,
+    evap_flux = evap_DC,
     metamorphism='timeloop',
     sublimation='timeloop',
     ))
@@ -385,16 +358,19 @@ x = time / (24*3600*365.25) + 1970
 y = d18O
 
 #===========================
+#ERA5
 
 depth_era, time_era, d18O_era, dD_era, rho_era = (
     glacio_psm.glacio_psm_1D(
-    time_era,
+    time_era_in,
     temp_era,
-    precip_era/3,
+    precip_era,
     res = 3e-2,
     rho_profil='HL',
     #diffusion = 'mean',
     diffusion = 'seasonal',
+    noise_level=0.8,
+    noise_scale_m=3e-2,
     sp=np.mean(sp_era),
     evap_flux = evap_era,
     metamorphism='timeloop',
@@ -484,8 +460,10 @@ depth, time, d18O, dD, rho = (
     res = 3e-2,
     rho_profil='HL',
     diffusion = 'seasonal',
+    noise_level=0.8,
+    noise_scale_m=3e-2,
     sp=sp.values.mean(),
-    evap_flux = evap_DC.values,
+    evap_flux = evap_DC,
     metamorphism='timeloop',
     sublimation='timeloop',
     ))
@@ -545,6 +523,150 @@ ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 plt.tight_layout()
 plt.legend()
+
+
+#=================================================================
+
+depth_era, time_era, d18O_era, dD_era, rho_era = (
+    glacio_psm.glacio_psm_1D(
+    time_era_in,
+    temp_era,
+    precip_era,
+    res = 3e-2,
+    rho_profil='HL',
+    diffusion = 'seasonal',
+    noise_level=0.8,
+    noise_scale_m=3e-2,
+    sp=np.mean(sp_era),
+    evap_flux = evap_era,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    ))
+
+
+x_era = time_era / (24*3600*365.25) + 1940
+y_era = d18O_era
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y_era)
+
+ax.plot(snowpit.Age, snowpit.d18O, label='Snowpit 2 Obs.', color='black')
+ax.plot(x_era[nan_mask], y_era[nan_mask], label = 'glacio-psm | Temp. from era 5', color='red')
+ax.legend()
+ax.set_xlabel('Age (years)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_ylim([-62, -45])
+ax.set_xlim([1960, 2012])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+ax = ax_fig[1]
+
+snowpit_age, snowpit_d18 = make_equidistant(snowpit.Age, snowpit.d18O, 0.03)
+
+nan_mask = ~np.isnan(snowpit_d18)
+
+frequencies, psd  = mtm_psd(snowpit_d18[nan_mask], fs=1.0 / (0.03), detrend=True)
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, color='black')
+
+#==============
+
+age, d18 = make_equidistant(x_era, y_era, 0.03)
+
+nan_mask = ~np.isnan(d18)
+
+frequencies, psd  = mtm_psd(d18[nan_mask], fs=1.0 / (0.03), detrend=True)
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, color='red')
+
+ax.set_xlabel('Frequency (1/years)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 11])
+ax.set_ylim([0.001, 40])
+
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_3_a.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
+
+#===========================================================================================================
+# d-excess
+
+y_era = dD_era - 8*d18O_era
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y_era)
+
+ax.plot(snowpit.Age, snowpit.dx, label='Snowpit 2 Obs.', color='black')
+ax.plot(x_era[nan_mask], y_era[nan_mask], label = 'glacio-psm | Temp. from era 5', color='red')
+ax.legend()
+ax.set_xlabel('Age (years)')
+ax.set_ylabel('d-ex (per mil)')
+# ax.set_ylim([-62, -45])
+ax.set_xlim([1960, 2012])
+#ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+ax = ax_fig[1]
+
+snowpit_age, snowpit_dx = make_equidistant(snowpit.Age, snowpit.dx, 0.03)
+
+nan_mask = ~np.isnan(snowpit_dx)
+
+frequencies, psd  = mtm_psd(snowpit_dx[nan_mask], fs=1.0 / (0.03), detrend=True)
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, color='black')
+
+#==============
+
+age, dx = make_equidistant(x_era, y_era, 0.03)
+
+nan_mask = ~np.isnan(d18)
+
+frequencies, psd  = mtm_psd(d18[nan_mask], fs=1.0 / (0.03), detrend=True)
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, color='red')
+
+ax.set_xlabel('Frequency (1/years)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 11])
+ax.set_ylim([0.001, 40])
+
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_3_b.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
 
 
 plt.show()

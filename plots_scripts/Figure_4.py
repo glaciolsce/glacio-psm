@@ -146,7 +146,13 @@ Stop_0 = pd.read_excel(path)
 # time_month = pd.date_range(start="1979-01-31", end="2024-12-31", freq="M")
 # time_month = np.flip(time_month.astype('int64') // 1_000_000_000)
 
-rho_profil = np.array([6e-12, -5e-08, 0.0002, 0.3624])*1000
+path = '/Volumes/LSCE/Data/ASUMA/density_stop0.xlsx'
+Stop_0_density = pd.read_excel(path)
+
+
+rho_profil = np.polyfit(Stop_0_density['depth_7 (m)'].values, Stop_0_density['density_7'].values*1000, 3)
+
+# rho_profil = np.array([6e-12, -5e-08, 0.0002, 0.3624])* 1000
 accu_stop0 = 0.22 #m of we / an
 
 precip_factor = accu_LMDZ / accu_stop0
@@ -199,7 +205,7 @@ fs = 1.0 / period
 frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
 
 
-ax.plot(time, d18O_from_temp, color='black', linewidth=1, label="d18 from temp")
+ax.plot(time, d18O_from_temp, color='black', linewidth=1, label="d18 from temp | diff.")
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -228,7 +234,7 @@ y = y[~np.isnan(y)]
 
 frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from temp", color='black')
+ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from temp | diff.", color='black')
 
 ax.set_xlabel('Frequency (1/years)')
 ax.set_ylabel('PSD')
@@ -241,7 +247,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_a.pdf",
+plt.savefig("figure_4_a.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -294,7 +300,7 @@ signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
 fs = 1.0 / period
 frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
 
-ax.plot(time, d18O, color='black', linewidth=1, label="d18 from LMDZ precip.")
+ax.plot(time, d18O, color='black', linewidth=1, label="d18 from LMDZ precip. | diff.")
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -323,7 +329,7 @@ y = y[~np.isnan(y)]
 
 frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from temp", color='black')
+ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from LMDZ precip.  | diff.", color='black')
 
 ax.set_xlabel('Frequency (1/years)')
 ax.set_ylabel('PSD')
@@ -336,7 +342,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_a.pdf",
+plt.savefig("figure_4_b.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -344,7 +350,7 @@ plt.savefig("figure_2_a.pdf",
 plt.suptitle("Interm. + Diffusion")
 
 #===================================================================
-# d18 from TEMP + diff + strat. noise
+# d18 from LMDZ precip+ diff + strat. noise
 #===================================================================
 
 depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
@@ -390,7 +396,7 @@ signal = Stop_0['ASUMA2016_8_O18_permil'].to_numpy(copy=True)
 fs = 1.0 / period
 frequencies_8, psd_8  = mtm_psd(signal, fs=fs, detrend=True)
 
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ precip.")
+ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ precip. | diff. + strat.")
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -419,7 +425,7 @@ y = y[~np.isnan(y)]
 
 frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from temp", color='black')
+ax.loglog(frequencies, psd_smooth, linewidth=1, label="d18 from LMDZ precip. | diff. + strat.", color='black')
 
 ax.set_xlabel('Frequency (1/years)')
 ax.set_ylabel('PSD')
@@ -432,7 +438,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_a.pdf",
+plt.savefig("figure_4_c.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -567,7 +573,7 @@ fs = 1.0 / period
 
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
 
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ")
+ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ | diff.")
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -598,7 +604,7 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_d.pdf",
+plt.savefig("figure_4_d.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
@@ -606,7 +612,7 @@ plt.savefig("figure_2_d.pdf",
 plt.title("d18 from LMDZ + diff ")
 #===================================================================
 depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.5, noise_scale_m=2e-2)
+    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.4, noise_scale_m=2e-2)
 
 # depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = glacio_psm.glacio_psm_1D(
 #     time_in, temp, prec/precip_factor, precipd18O, precipdD, 0.5, 2, depth_comput, sp, rho_profil=rho_profil)
@@ -643,7 +649,7 @@ fs = 1.0 / period
 
 psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
 
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise")
+ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ  | diff. + strat.")
 
 ax.set_xlabel('Age (years)')
 ax.set_ylabel('δ¹⁸O (per mil)')
@@ -674,236 +680,11 @@ plt.legend()
 
 plt.tight_layout()
 plt.legend()
-plt.savefig("figure_2_e.pdf",
+plt.savefig("figure_4_e.pdf",
             format='pdf',
             dpi=300,
             bbox_inches='tight')
 
 #===================================================================
-
-depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.5, noise_scale_m=2e-2)
-
-# depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = glacio_psm.glacio_psm_1D(
-#     time_in, temp, prec/precip_factor, precipd18O, precipdD, noise_level, noise_scale, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_f.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
-#===================================================================
-
-depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.5, noise_scale_m=2e-2)
-
-# depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = glacio_psm.glacio_psm_1D(
-#     time_in, temp, prec/precip_factor, precipd18O, precipdD, 0.5, 2, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise +  diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_g.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-#===================================================================
-depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.5, noise_scale_m=2e-2)
-
-# depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = glacio_psm.glacio_psm_1D(
-#     time_in, temp, prec/precip_factor, precipd18O, precipdD, 0, 0, depth_comput, sp, rho_profil=rho_profil)
-
-time = time/(365.5*24*3600) + 1970
-
-ind_nan = ~np.isnan(d18O)
-
-x = time[ind_nan]
-y = d18O[ind_nan]
-rho = rho[ind_nan]
-
-y = resample(y, x, rho, Stop_0['date_year'].values)
-x = Stop_0['date_year'].values
-
-fig, ax_fig = plt.subplots(1, 2, figsize=(6, 6))
-
-for ax in ax_fig:
-    ax.set_box_aspect(1)  # chaque subplot devient carré
-
-ax = ax_fig[0]
-
-# nan_mask = ~np.isnan(y)
-
-ax.plot(Stop_0['date_year'], Stop_0['stack_O18_permil'], color='red', linewidth=1, label="Stop0 Stack")
-
-period = np.abs(np.mean(np.diff(Stop_0['date_year'].values)))
-signal = Stop_0['stack_O18_permil'].to_numpy(copy=True)
-ind_nan = ~np.isnan(signal)
-signal = scipy.interpolate.interp1d(Stop_0['date_year'][ind_nan].values, signal[ind_nan], kind='next', bounds_error=False,
-                                            fill_value='extrapolate')(Stop_0['date_year'].values)
-fs = 1.0 / period
-(frequencies, psd) = mtm_psd(signal, fs=fs, detrend=True)
-
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-
-ax.plot(x, y, color='black', linewidth=1, label="d18 from LMDZ + strat. noise +  diff.")
-
-ax.set_xlabel('Age (years)')
-ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([625, 628])
-# ax.set_ylim([-70, -42])
-ax.legend()
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-
-ax = ax_fig[1]
-
-ax.loglog(frequencies, psd_smooth, linewidth=1, label="Spectrum of stack", color='red')
-
-y = y[~np.isnan(y)]
-
-frequencies, psd  = mtm_psd(y, fs=fs, detrend=True)
-psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-ax.loglog(frequencies, psd_smooth, linewidth=1, color='black')
-
-ax.set_xlabel('Frequency (1/years)')
-ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-ax.spines['top'].set_visible(False)
-ax.spines['right'].set_visible(False)
-plt.tight_layout()
-plt.legend()
-
-plt.tight_layout()
-plt.legend()
-plt.savefig("figure_2_h.pdf",
-            format='pdf',
-            dpi=300,
-            bbox_inches='tight')
-
 
 plt.show()

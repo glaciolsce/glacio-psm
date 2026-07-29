@@ -207,7 +207,7 @@ def densification(depositiontime,
 
     elif type(rho_profil) == np.ndarray:  # we apply a polynomial model of densification
         rho_profil[-1] = rho_surf_mean
-        depth_snow, rhod = Density_from_rho_poly(depthwe, rho_profil)
+        depth_snow, rho = Density_from_rho_poly(depthwe, rho_profil)
 
     # we now regroup the array according to snow depth calculated from res_output
     # note that isotopes delta values are properly averaged here since each point on the water equivalent grid represents the same mass
