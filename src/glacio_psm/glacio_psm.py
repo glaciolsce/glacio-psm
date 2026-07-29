@@ -83,11 +83,6 @@ def glacio_psm_1D(time,
     #STEP 0: preparation | initialisation
     # =======================================================================================
     # sp might be a shapeless array, which is not accepted by glacio_psm_1D()
-    if np.shape(sp) == ():
-        sp = sp[()]
-    # or a singleton array
-    elif np.shape(sp) == (1,):
-        sp = sp[0]
 
     # We could write a function to do so:
     #Checking format of inputs:
@@ -98,7 +93,7 @@ def glacio_psm_1D(time,
     if not isinstance(surf_temp, np.ndarray):
         raise TypeError("surf_temp. valid inputs are numpy.ndarray format ")
 
-    if not np.isscalar(sp):
+    if not np.isscalar(sp) and np.shape(sp) != () and np.shape(sp) != (1,):
         if not np.shape(time) == np.shape(sp):
             raise TypeError("sp must be a scalar OR ndarray format with same length as time")
 
