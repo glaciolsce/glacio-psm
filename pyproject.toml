@@ -13,3 +13,5 @@ dependencies = [
     "tqdm>=4.69.0",
     "xarray>=2024.7.0",
 ]
+
+scripts.compute_glacio_psm = "glacio_psm.scripts.compute_glacio_psm:main"
