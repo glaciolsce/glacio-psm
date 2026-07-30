@@ -17,23 +17,8 @@ from glacio_psm.utils.utils import seconds_to_date, get_monthind
 
 
 def np_block_average(myArray, N=2):
-    # provenance stack overflow
-    # 10 times faster than block averaging with scipy stats
-
-    cum = np.cumsum(myArray, 0)
-    result = cum[N - 1::N] / float(N)
-    result[1:] = result[1:] - result[:-1]
-
-    # remainder = myArray.shape[0] % N
-    # if remainder != 0:
-    #    if remainder < myArray.shape[0]:
-    #        lastAvg = (cum[-1]-cum[-1-remainder])/float(remainder)
-    #    else:
-    #        lastAvg = cum[-1]/float(remainder)
-    #    result = np.vstack([result, lastAvg])
-
-    return result
-
+    n = (len(myArray) // N) * N
+    return myArray[:n].reshape(-1, N).mean(axis=1)
 
 # ===============================================================================================
 # SUBLIMATION AND METAMORPHISM:

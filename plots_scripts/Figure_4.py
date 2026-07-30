@@ -354,7 +354,7 @@ plt.suptitle("Interm. + Diffusion")
 #===================================================================
 
 depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_scale_m=3e-2, noise_level=0.6)
+    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_scale_m=3e-2, noise_level=0.8)
 
 time = time/(365.5*24*3600) + 1970
 
@@ -612,7 +612,7 @@ plt.savefig("figure_4_d.pdf",
 plt.title("d18 from LMDZ + diff ")
 #===================================================================
 depth, time, d18O, dD, rho = glacio_psm.glacio_psm_1D(
-    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.4, noise_scale_m=2e-2)
+    time_in, temp, prec/precip_factor, precipd18O=precipd18O, precipdD=precipdD, sp=sp, rho_profil=rho_profil, diffusion='mean', noise_level=0.8/np.sqrt(3), noise_scale_m=3e-2)
 
 # depth, time, d18O, d18O_diff, dD, dD_diff, rho, sigma18, sigmaD = glacio_psm.glacio_psm_1D(
 #     time_in, temp, prec/precip_factor, precipd18O, precipdD, 0.5, 2, depth_comput, sp, rho_profil=rho_profil)

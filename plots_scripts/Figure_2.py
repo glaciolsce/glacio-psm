@@ -508,113 +508,113 @@ plt.savefig("figure_2_e.pdf",
 #============================================================================
 # ice thinning and diffusion:
 #============================================================================
-# print('thinning')
-# path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/Documents/Thinning_temp_EDC.xlsx'
-#
-# thinning_file = pd.read_excel(path)
-#
-# path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/TRACEoutputs_data.csv'
-# trace_output = pd.read_csv(path)
-#
-# time_paleo = trace_output.iloc[:,0].values
-# T_paleo = trace_output.iloc[:,1].values
-# T_anomaly = T_paleo - np.mean(T_paleo)
-# time_paleo = (time_paleo - time_paleo[0])*(3600*24*365)
-#
-# start = pd.to_datetime(time_LMDZ[0]).year
-# end = pd.to_datetime(time_LMDZ[-1]).year
-#
-# n_years = end - start + 1  # = 46
-# factor = int(10000 / n_years)
-#
-# prec = np.tile(prec, factor)
-# temp = np.tile(temp, factor)
-# precipd18O = np.tile(precipd18O, factor)
-# precipdD = np.tile(precipdD, factor)
-# evap_DC = np.tile(evap_DC, factor)
-#
-# time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
-#
-# T_long = np.interp(
-#     time_in,
-#     time_paleo,
-#     T_anomaly
-# )
-#
-# window = 365
-# kernel = np.ones(window) / window
-#
-# T_smooth = np.convolve(T_long, kernel, mode="same")
-#
-# temp = temp + T_smooth
-#
-# depth, time, d18O, dD, rho = (
-#     glacio_psm.glacio_psm_1D(
-#     time_in,
-#     temp,
-#     prec,
-#     res = res,
-#     sp=np.mean(sp),
-#     noise_level=0.5,
-#     noise_scale_m=2e-2,
-#     evap_flux=evap_DC,
-#     metamorphism='timeloop',
-#     sublimation='timeloop',
-#     firn_temperature_profile='analytic',
-#     mixing_scale_m = 5e-2,
-#     rho_profil='HL',
-#     diffusion='seasonal',
-#     thinning_profil = thinning_file,
-#     output_format = 'vfc'))
-#
-# x = depth
-# y = d18O
-#
-# RGB = (187, 62, 143)
-# color = tuple(x / 255 for x in RGB)
-#
-# fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
-#
-# for ax in ax_fig:
-#     ax.set_box_aspect(1)  # chaque subplot devient carré
-#
-# ax = ax_fig[0]
-#
-# nan_mask = ~np.isnan(y)
-#
-# ax.plot(x[nan_mask], y[nan_mask],
-#          color=color)
-#
-# ax.set_xlabel('Depth (m s.e.)')
-# ax.set_ylabel('δ¹⁸O (per mil)')
-# ax.set_xlim([300, 303])
-# ax.set_ylim([-70, -42])
-# ax.legend()
-# ax.spines['top'].set_visible(False)
-# ax.spines['right'].set_visible(False)
-#
-# frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
-#
-# psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
-#
-# ax = ax_fig[1]
-#
-# ax.loglog(frequencies, psd_smooth, linewidth=2, label="ice thinning and diffusion", color=color)
-# ax.set_xlabel('Frequency (1/m)')
-# ax.set_ylabel('PSD')
-# ax.set_xlim([0.1, 100])
-# ax.set_ylim([0.001, 40])
-# ax.spines['top'].set_visible(False)
-# ax.spines['right'].set_visible(False)
-# plt.tight_layout()
-# plt.legend()
-#
-# plt.tight_layout()
-# plt.legend()
-# plt.savefig("figure_2_f.pdf",
-#             format='pdf',
-#             dpi=300,
-#             bbox_inches='tight')
+print('thinning')
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/Documents/Thinning_temp_EDC.xlsx'
+
+thinning_file = pd.read_excel(path)
+
+path = '/Users/clds/Library/CloudStorage/ProtonDrive-christopheLDS@proton.me-folder/PyCharmProjects/glacio-psm/data/TRACEoutputs_data.csv'
+trace_output = pd.read_csv(path)
+
+time_paleo = trace_output.iloc[:,0].values
+T_paleo = trace_output.iloc[:,1].values
+T_anomaly = T_paleo - np.mean(T_paleo)
+time_paleo = (time_paleo - time_paleo[0])*(3600*24*365)
+
+start = pd.to_datetime(time_LMDZ[0]).year
+end = pd.to_datetime(time_LMDZ[-1]).year
+
+n_years = end - start + 1  # = 46
+factor = int(100 / n_years)
+
+prec = np.tile(prec, factor)
+temp = np.tile(temp, factor)
+precipd18O = np.tile(precipd18O, factor)
+precipdD = np.tile(precipdD, factor)
+evap_DC = np.tile(evap_DC, factor)
+
+time_in = np.arange(len(precipdD), dtype=np.int64) * 86400
+
+T_long = np.interp(
+    time_in,
+    time_paleo,
+    T_anomaly
+)
+
+window = 365
+kernel = np.ones(window) / window
+
+T_smooth = np.convolve(T_long, kernel, mode="same")
+
+temp = temp + T_smooth
+
+depth, time, d18O, dD, rho = (
+    glacio_psm.glacio_psm_1D(
+    time_in,
+    temp,
+    prec,
+    res = res,
+    sp=np.mean(sp),
+    noise_level=0.5,
+    noise_scale_m=2e-2,
+    evap_flux=evap_DC,
+    metamorphism='timeloop',
+    sublimation='timeloop',
+    firn_temperature_profile='analytic',
+    mixing_scale_m = 5e-2,
+    rho_profil='HL',
+    diffusion='seasonal',
+    thinning_profil = thinning_file,
+    output_format = 'vfc'))
+
+x = depth
+y = d18O
+
+RGB = (187, 62, 143)
+color = tuple(x / 255 for x in RGB)
+
+fig, ax_fig = plt.subplots(1, 2, figsize=(10, 4))
+
+for ax in ax_fig:
+    ax.set_box_aspect(1)  # chaque subplot devient carré
+
+ax = ax_fig[0]
+
+nan_mask = ~np.isnan(y)
+
+ax.plot(x[nan_mask], y[nan_mask],
+         color=color)
+
+ax.set_xlabel('Depth (m s.e.)')
+ax.set_ylabel('δ¹⁸O (per mil)')
+ax.set_xlim([300, 303])
+ax.set_ylim([-70, -42])
+ax.legend()
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+
+frequencies, psd  = mtm_psd(y[nan_mask], fs=1.0 / (depth[1] - depth[0]), detrend=True)
+
+psd_smooth = logsmooth_python(psd, frequencies, dflog=0.01)
+
+ax = ax_fig[1]
+
+ax.loglog(frequencies, psd_smooth, linewidth=2, label="ice thinning and diffusion", color=color)
+ax.set_xlabel('Frequency (1/m)')
+ax.set_ylabel('PSD')
+ax.set_xlim([0.1, 100])
+ax.set_ylim([0.001, 40])
+ax.spines['top'].set_visible(False)
+ax.spines['right'].set_visible(False)
+plt.tight_layout()
+plt.legend()
+
+plt.tight_layout()
+plt.legend()
+plt.savefig("figure_2_f.pdf",
+            format='pdf',
+            dpi=300,
+            bbox_inches='tight')
 
 #============================================================================
 
